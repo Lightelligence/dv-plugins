@@ -1,0 +1,44 @@
+{
+  "name": "lightelligence",
+  "interface": {
+    "displayName": "Lightelligence Plugins"
+  },
+  "plugins": [
+    {
+      "name": "dv-methodology-kit",
+      "displayName": "ASIC DV Flow (dv-methodology-kit)",
+      "description": "Closed-loop ASIC DV workflow plugin: 6 core lifecycle skills, 4 performance verification skills, 5 DV specialists, 4 EDA/Bazel/LSP/Jira infra skills, checklists, templates, and protocol cards.",
+      "author": {
+        "name": "Lightelligence"
+      },
+      "homepage": "https://github.com/Lightelligence/dv-methodology-kit",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/Lightelligence/dv-methodology-kit.git"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "xverif",
+      "displayName": "xverif",
+      "description": "Chip verification skills and MCP tools for FSDB debug, coverage, bit calculations, entry decoding, logs and SVA.",
+      "author": {
+        "name": "Lightelligence"
+      },
+      "homepage": "https://github.com/Lightelligence/xverif",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/Lightelligence/xverif.git"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

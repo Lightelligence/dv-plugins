@@ -1,0 +1,136 @@
+# Lightelligence Plugin Marketplace (`lightelligence`)
+
+[中文说明](README.zh-CN.md)
+
+Unified agent plugin marketplace for **Lightelligence** engineering workflows, compatible with:
+
+- **Codex** (`.agents/plugins/marketplace.json`)
+- **Claude Code** (`.claude-plugin/marketplace.json`)
+- **Antigravity CLI (`agy`)** (`agy plugin install` + `plugins.json` helper)
+- **OpenCode v2** (unified `opencode.json` generator combining skills, rules, and MCP servers)
+
+Each plugin stays in its own independent Git repository and is referenced cleanly from a single source of truth (`catalog/plugins.json`).
+
+## Included Plugins
+
+| Plugin | Marketplace ID | Repository | Capabilities |
+| :--- | :--- | :--- | :--- |
+| **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 DV/perf/infra skills, deterministic log/regression/coverage/diff analyzers, checklists, templates, protocol cards, XinAnRiver RHEL/LSF hooks & rules |
+| **xverif** | `xverif@lightelligence` | [Lightelligence/xverif](https://github.com/Lightelligence/xverif) | 5 verification skills (`xverif`, `x-npi`, `xsimdebug`, `xverif-admin`, `xwiki`) + unified stdio MCP server for FSDB waveform debug, coverage, bit calculations, logs, and SVA |
+
+## Quick Install by Client
+
+### Codex
+
+```bash
+codex plugin marketplace add Lightelligence/plugins
+codex plugin add dv-methodology-kit@lightelligence
+codex plugin add xverif@lightelligence
+codex plugin list --marketplace lightelligence
+```
+
+### Claude Code
+
+Run in a trusted Claude Code session:
+
+```text
+/plugin marketplace add Lightelligence/plugins
+/plugin install dv-methodology-kit@lightelligence
+/plugin install xverif@lightelligence
+```
+
+Or via CLI:
+
+```bash
+claude plugin marketplace add Lightelligence/plugins
+claude plugin install dv-methodology-kit@lightelligence
+claude plugin install xverif@lightelligence
+```
+
+### Antigravity CLI (`agy`)
+
+Direct install (no extra clone required):
+
+```bash
+agy plugin install https://github.com/Lightelligence/dv-methodology-kit
+agy plugin install https://github.com/Lightelligence/xverif
+agy plugin list
+```
+
+Or batch-install everything from this marketplace repo:
+
+```bash
+python3 scripts/lightelligence_marketplace.py install --client agy --all
+```
+
+For shared NFS / air-gapped RHEL workspaces, sync plugins to a shared directory and emit a `.agents/plugins.json` manifest:
+
+```bash
+python3 scripts/lightelligence_marketplace.py sync --all --dir /shared/lightelligence-plugins
+python3 scripts/lightelligence_marketplace.py agy-plugins-json --all --dir /shared/lightelligence-plugins
+```
+
+### OpenCode v2
+
+Clone/update the cataloged plugins into a stable directory (default: `${XDG_DATA_HOME:-$HOME/.local/share}/lightelligence-plugins`) and emit a combined OpenCode v2 config containing both `dv-methodology-kit` (`skills` + `instructions`) and `xverif` (`skills` + `mcp.servers.xverif`):
+
+```bash
+python3 scripts/lightelligence_marketplace.py sync --all
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/lightelligence"
+export OPENCODE_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/lightelligence/opencode.json"
+python3 scripts/lightelligence_marketplace.py opencode --all > "$OPENCODE_CONFIG"
+opencode
+```
+
+To merge into an existing `opencode.json` non-destructively (never overwrites in place unless `--output` is specified):
+
+```bash
+python3 scripts/lightelligence_marketplace.py opencode --all \
+  --merge "$HOME/.config/opencode/opencode.json" \
+  --output "$HOME/.config/opencode/opencode.merged.json"
+```
+
+If you already maintain local checkouts (e.g. on `/nfs/tools/`), pass explicit overrides:
+
+```bash
+python3 scripts/lightelligence_marketplace.py opencode --all \
+  --plugin-path dv-methodology-kit=/path/to/dv-methodology-kit \
+  --plugin-path xverif=/path/to/xverif
+```
+
+## Runtime Notes for RHEL / LSF (`xverif` + `dv-methodology-kit`)
+
+- For licensed VCS/Verdi/FSDB/VDB queries via `xverif`, source your project EDA environment (e.g. `env/digital_env.sh`) and export `XVERIF_MCP_BACKEND=lsf` and `XVERIF_LSF_SESSION_QUEUE=syn` before launching your agent host. See [xverif plugin docs](https://github.com/Lightelligence/xverif/blob/master/doc/plugin.md) and [dv-methodology-kit xverif integration](https://github.com/Lightelligence/dv-methodology-kit/blob/main/integrations/xverif.md).
+- Avoid registering duplicate manual `xverif` MCP entries alongside the `xverif` plugin.
+
+## Adding a New Plugin to the Marketplace
+
+1. Ensure the plugin repository ships valid client manifests:
+   - Root `plugin.json` following [Agent Plugins 1.0.0](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json) (Codex / portable)
+   - `.antigravity-plugin/plugin.json` (optional Antigravity v1 overrides such as `displayName`, `logo`, `suggestedPrompts`)
+   - `.claude-plugin/plugin.json` (Claude Code)
+   - Optional OpenCode v2 config helper script (or declarative `fallback` in `catalog/plugins.json`)
+2. Add the plugin entry to `catalog/plugins.json`.
+3. Regenerate client manifests and run validation + tests:
+   ```bash
+   python3 scripts/lightelligence_marketplace.py generate
+   python3 scripts/validate.py
+   python3 -m unittest discover -s tests -v
+   ```
+4. Open a Pull Request.
+
+## Repository Layout
+
+```text
+plugins/
+├── catalog/
+│   └── plugins.json                     # Single source of truth for all plugins
+├── .agents/plugins/marketplace.json     # Generated Codex native marketplace
+├── .claude-plugin/marketplace.json      # Generated Claude Code native marketplace
+├── scripts/
+│   ├── lightelligence_marketplace.py    # Unified CLI (list, sync, install, opencode, agy-plugins-json, generate, validate)
+│   └── validate.py                      # CI validator checking schema & manifest parity
+├── tests/
+│   └── test_marketplace.py              # Unit test suite
+└── .github/workflows/ci.yml             # Cross-platform (Linux + Windows) CI
+```

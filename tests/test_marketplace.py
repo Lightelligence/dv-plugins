@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Unit tests for the Lightelligence unified plugin marketplace."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CLI = REPO_ROOT / "scripts" / "lightelligence_marketplace.py"
+VALIDATE = REPO_ROOT / "scripts" / "validate.py"
+
+
+class TestMarketplaceCatalog(unittest.TestCase):
+    def test_validate_passes_and_manifests_stay_in_sync(self) -> None:
+        proc = subprocess.run([sys.executable, str(VALIDATE)], capture_output=True, text=True, check=False)
+        self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+        self.assertIn("OK: validated 2 plugins", proc.stdout)
+
+    def test_codex_and_claude_manifests_include_both_plugins(self) -> None:
+        codex = json.loads((REPO_ROOT / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
+        claude = json.loads((REPO_ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(codex["name"], "lightelligence")
+        self.assertEqual(claude["name"], "lightelligence")
+        self.assertEqual(claude["owner"]["name"], "Lightelligence")
+
+        expected_urls = {
+            "dv-methodology-kit": "https://github.com/Lightelligence/dv-methodology-kit.git",
+            "xverif": "https://github.com/Lightelligence/xverif.git",
+        }
+        for manifest in (codex, claude):
+            by_name = {p["name"]: p for p in manifest["plugins"]}
+            self.assertEqual(set(by_name), set(expected_urls))
+            for name, url in expected_urls.items():
+                self.assertEqual(by_name[name]["source"], {"source": "url", "url": url})
+
+    def test_list_json_output(self) -> None:
+        out = subprocess.check_output([sys.executable, str(CLI), "list", "--json"], text=True)
+        data = json.loads(out)
+        self.assertEqual(data["marketplace"], "lightelligence")
+        self.assertEqual([p["name"] for p in data["plugins"]], ["dv-methodology-kit", "xverif"])
+
+    def test_install_dry_run_for_agy_codex_and_claude(self) -> None:
+        agy_out = subprocess.check_output(
+            [sys.executable, str(CLI), "install", "--client", "agy", "--all", "--dry-run"],
+            text=True,
+        )
+        self.assertIn("agy plugin install https://github.com/Lightelligence/dv-methodology-kit", agy_out)
+        self.assertIn("agy plugin install https://github.com/Lightelligence/xverif", agy_out)
+
+        codex_out = subprocess.check_output(
+            [sys.executable, str(CLI), "install", "--client", "codex", "--all", "--dry-run"],
+            text=True,
+        )
+        self.assertIn("codex plugin marketplace add Lightelligence/plugins", codex_out)
+        self.assertIn("codex plugin add dv-methodology-kit@lightelligence", codex_out)
+        self.assertIn("codex plugin add xverif@lightelligence", codex_out)
+
+        claude_out = subprocess.check_output(
+            [sys.executable, str(CLI), "install", "--client", "claude", "--all", "--dry-run"],
+            text=True,
+        )
+        self.assertIn("claude plugin marketplace add Lightelligence/plugins", claude_out)
+        self.assertIn("claude plugin install dv-methodology-kit@lightelligence", claude_out)
+        self.assertIn("claude plugin install xverif@lightelligence", claude_out)
+
+
+class TestOpenCodeAndAgyGenerators(unittest.TestCase):
+    def _make_mock_checkouts(self, base: Path) -> tuple[Path, Path]:
+        dv = base / "dv-methodology-kit"
+        (dv / "skills" / "dv-review").mkdir(parents=True)
+        (dv / "rules").mkdir(parents=True)
+        (dv / "rules" / "AGENTS.md").write_text("# DV rules\n", encoding="utf-8")
+        (dv / "rules" / "performance.md").write_text("# Perf rules\n", encoding="utf-8")
+        (dv / "scripts").mkdir(parents=True)
+        (dv / "scripts" / "dv_kit_plugin.py").write_text(
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "root = Path(__file__).resolve().parent.parent\n"
+            "print(json.dumps({\n"
+            "  '$schema': 'https://opencode.ai/config.json',\n"
+            "  'skills': [str(root / 'skills')],\n"
+            "  'instructions': [str(root / 'rules' / 'AGENTS.md'), str(root / 'rules' / 'performance.md')],\n"
+            "}))\n",
+            encoding="utf-8",
+        )
+
+        xv = base / "xverif"
+        (xv / "skills" / "xverif").mkdir(parents=True)
+        (xv / "scripts").mkdir(parents=True)
+        (xv / "scripts" / "xverif_plugin.py").write_text(
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "root = Path(__file__).resolve().parent.parent\n"
+            "print(json.dumps({\n"
+            "  '$schema': 'https://opencode.ai/config.json',\n"
+            "  'skills': [str(root / 'skills')],\n"
+            "  'mcp': {'servers': {'xverif': {'type': 'local', 'command': [sys.executable, str(Path(__file__).resolve()), 'serve']}}},\n"
+            "}))\n",
+            encoding="utf-8",
+        )
+        return dv, xv
+
+    def test_opencode_combines_both_plugins_and_preserves_merged_user_config(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dv, xv = self._make_mock_checkouts(root)
+            existing = root / "user_opencode.json"
+            original = {
+                "$schema": "https://opencode.ai/config.json",
+                "model": "anthropic/claude-sonnet-4-5",
+                "skills": ["/custom/team/skills"],
+                "instructions": ["/custom/team/AGENTS.md"],
+                "mcp": {
+                    "servers": {
+                        "existing-tool": {
+                            "type": "local",
+                            "command": ["existing-mcp"],
+                        }
+                    }
+                },
+            }
+            existing.write_text(json.dumps(original, indent=2), encoding="utf-8")
+
+            out = subprocess.check_output(
+                [
+                    sys.executable,
+                    str(CLI),
+                    "opencode",
+                    "--all",
+                    "--dir",
+                    str(root),
+                    "--merge",
+                    str(existing),
+                ],
+                text=True,
+            )
+            merged = json.loads(out)
+            self.assertEqual(merged["model"], "anthropic/claude-sonnet-4-5")
+            self.assertEqual(
+                merged["skills"],
+                [
+                    "/custom/team/skills",
+                    str((dv / "skills").resolve()),
+                    str((xv / "skills").resolve()),
+                ],
+            )
+            self.assertEqual(
+                merged["instructions"],
+                [
+                    "/custom/team/AGENTS.md",
+                    str((dv / "rules" / "AGENTS.md").resolve()),
+                    str((dv / "rules" / "performance.md").resolve()),
+                ],
+            )
+            servers = merged["mcp"]["servers"]
+            self.assertIn("existing-tool", servers)
+            self.assertIn("xverif", servers)
+            self.assertEqual(servers["xverif"]["type"], "local")
+            # Confirm --merge never mutates the existing file
+            self.assertEqual(json.loads(existing.read_text(encoding="utf-8")), original)
+
+    def test_opencode_fallback_works_without_dv_kit_helper_script(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dv = root / "dv-methodology-kit"
+            (dv / "skills").mkdir(parents=True)
+            (dv / "rules").mkdir(parents=True)
+            (dv / "rules" / "AGENTS.md").write_text("# rules\n", encoding="utf-8")
+            out = subprocess.check_output(
+                [
+                    sys.executable,
+                    str(CLI),
+                    "opencode",
+                    "dv-methodology-kit",
+                    "--plugin-path",
+                    f"dv-methodology-kit={dv}",
+                ],
+                text=True,
+            )
+            cfg = json.loads(out)
+            self.assertEqual(cfg["skills"], [str((dv / "skills").resolve())])
+            self.assertEqual(cfg["instructions"], [str((dv / "rules" / "AGENTS.md").resolve())])
+
+    def test_agy_plugins_json_groups_shared_parent_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dv, xv = self._make_mock_checkouts(root)
+            out = subprocess.check_output(
+                [sys.executable, str(CLI), "agy-plugins-json", "--all", "--dir", str(root)],
+                text=True,
+            )
+            cfg = json.loads(out)
+            self.assertEqual(
+                cfg,
+                {
+                    "entries": [
+                        {
+                            "path": str(root.resolve()),
+                            "include_only": [dv.name, xv.name],
+                        }
+                    ]
+                },
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

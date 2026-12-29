@@ -1,0 +1,107 @@
+{
+  "marketplace": "lightelligence",
+  "displayName": "Lightelligence Plugins",
+  "description": "Unified Lightelligence agent plugin marketplace for ASIC design verification and engineering workflows (Codex, Claude Code, Antigravity CLI, and OpenCode v2).",
+  "owner": {
+    "name": "Lightelligence",
+    "url": "https://github.com/Lightelligence"
+  },
+  "repository": "https://github.com/Lightelligence/plugins",
+  "plugins": [
+    {
+      "name": "dv-methodology-kit",
+      "displayName": "ASIC DV Flow (dv-methodology-kit)",
+      "description": "Closed-loop ASIC DV workflow plugin: 6 core lifecycle skills, 4 performance verification skills, 5 DV specialists, 4 EDA/Bazel/LSP/Jira infra skills, checklists, templates, and protocol cards.",
+      "repo": "Lightelligence/dv-methodology-kit",
+      "homepage": "https://github.com/Lightelligence/dv-methodology-kit",
+      "gitUrl": "https://github.com/Lightelligence/dv-methodology-kit.git",
+      "codexCategory": "Developer Tools",
+      "claudeCategory": "development",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "clients": [
+        "codex",
+        "claude-code",
+        "antigravity",
+        "opencode"
+      ],
+      "tags": [
+        "asic",
+        "dv",
+        "uvm",
+        "sva",
+        "coverage",
+        "performance"
+      ],
+      "opencode": {
+        "script": "scripts/dv_kit_plugin.py",
+        "args": [
+          "opencode"
+        ],
+        "fallback": {
+          "skills": [
+            "skills"
+          ],
+          "instructions": [
+            "rules/AGENTS.md",
+            "rules/performance.md"
+          ]
+        }
+      }
+    },
+    {
+      "name": "xverif",
+      "displayName": "xverif",
+      "description": "Chip verification skills and MCP tools for FSDB debug, coverage, bit calculations, entry decoding, logs and SVA.",
+      "repo": "Lightelligence/xverif",
+      "homepage": "https://github.com/Lightelligence/xverif",
+      "gitUrl": "https://github.com/Lightelligence/xverif.git",
+      "codexCategory": "Developer Tools",
+      "claudeCategory": "development",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "clients": [
+        "codex",
+        "claude-code",
+        "antigravity",
+        "opencode"
+      ],
+      "tags": [
+        "asic",
+        "dv",
+        "fsdb",
+        "waveform",
+        "coverage",
+        "mcp",
+        "sva"
+      ],
+      "opencode": {
+        "script": "scripts/xverif_plugin.py",
+        "args": [
+          "opencode"
+        ],
+        "fallback": {
+          "skills": [
+            "skills"
+          ],
+          "mcp": {
+            "servers": {
+              "xverif": {
+                "type": "local",
+                "command": [
+                  "${PYTHON}",
+                  "scripts/xverif_plugin.py",
+                  "serve"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
