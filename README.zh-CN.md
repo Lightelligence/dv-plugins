@@ -49,7 +49,9 @@ claude plugin install xverif@lightelligence
 
 ### 3. Antigravity CLI (`agy`)
 
-直接安装（无需克隆本仓库）：
+> 说明：`agy` 目前原生支持官方/合作市场（`@antigravity-plugins-official`、`@antigravity-plugins-partners`）、GitHub 仓库 URL 与本地目录安装（暂不支持第三方自定义 `marketplace add`）。
+
+**方式 A — 直接通过 GitHub URL 安装（推荐，无需克隆本仓库）：**
 
 ```bash
 agy plugin install https://github.com/Lightelligence/dv-methodology-kit
@@ -57,17 +59,32 @@ agy plugin install https://github.com/Lightelligence/xverif
 agy plugin list
 ```
 
-或通过本仓库 CLI 一键批量安装：
+**方式 B — 通过 `Lightelligence/dv-plugins` 一键批量安装：**
 
 ```bash
-python3 scripts/lightelligence_marketplace.py install --client agy --all
+git clone https://github.com/Lightelligence/dv-plugins.git
+python3 dv-plugins/scripts/lightelligence_marketplace.py install --client agy --all
+```
+
+**方式 C — 从已安装的 Claude Code 插件直接导入：**
+
+```bash
+agy plugin import claude
+```
+
+**方式 D — 交互式 TUI（`/plugin`）或共享 NFS `.agents/plugins.json`：**
+
+```text
+/plugin install /path/to/dv-methodology-kit
+/plugin install /path/to/xverif
+/plugin list
 ```
 
 在共享 NFS / 内网 RHEL 环境中，可同步到共享目录并生成 `.agents/plugins.json`：
 
 ```bash
-python3 scripts/lightelligence_marketplace.py sync --all --dir /shared/lightelligence-plugins
-python3 scripts/lightelligence_marketplace.py agy-plugins-json --all --dir /shared/lightelligence-plugins
+python3 dv-plugins/scripts/lightelligence_marketplace.py sync --all --dir /shared/dv-plugins
+python3 dv-plugins/scripts/lightelligence_marketplace.py agy-plugins-json --all --dir /shared/dv-plugins > .agents/plugins.json
 ```
 
 ### 4. OpenCode v2

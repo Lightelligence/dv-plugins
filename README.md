@@ -49,7 +49,9 @@ claude plugin install xverif@lightelligence
 
 ### Antigravity CLI (`agy`)
 
-Direct install (no extra clone required):
+> Note: Antigravity CLI currently supports official/partner marketplaces (`@antigravity-plugins-official`, `@antigravity-plugins-partners`), direct GitHub repository URLs, and local directories (no third-party `marketplace add` subcommand yet).
+
+**Option A — Direct install from GitHub (recommended, no clone required):**
 
 ```bash
 agy plugin install https://github.com/Lightelligence/dv-methodology-kit
@@ -57,17 +59,32 @@ agy plugin install https://github.com/Lightelligence/xverif
 agy plugin list
 ```
 
-Or batch-install everything from this marketplace repo:
+**Option B — Batch install via `Lightelligence/dv-plugins`:**
 
 ```bash
-python3 scripts/lightelligence_marketplace.py install --client agy --all
+git clone https://github.com/Lightelligence/dv-plugins.git
+python3 dv-plugins/scripts/lightelligence_marketplace.py install --client agy --all
 ```
 
-For shared NFS / air-gapped RHEL workspaces, sync plugins to a shared directory and emit a `.agents/plugins.json` manifest:
+**Option C — Import from Claude Code (if already installed via `/plugin install ...@lightelligence`):**
 
 ```bash
-python3 scripts/lightelligence_marketplace.py sync --all --dir /shared/lightelligence-plugins
-python3 scripts/lightelligence_marketplace.py agy-plugins-json --all --dir /shared/lightelligence-plugins
+agy plugin import claude
+```
+
+**Option D — Interactive TUI (`/plugin`) or shared NFS `.agents/plugins.json`:**
+
+```text
+/plugin install /path/to/dv-methodology-kit
+/plugin install /path/to/xverif
+/plugin list
+```
+
+For shared NFS / air-gapped RHEL workspaces, sync plugins to a shared directory and emit `.agents/plugins.json`:
+
+```bash
+python3 dv-plugins/scripts/lightelligence_marketplace.py sync --all --dir /shared/dv-plugins
+python3 dv-plugins/scripts/lightelligence_marketplace.py agy-plugins-json --all --dir /shared/dv-plugins > .agents/plugins.json
 ```
 
 ### OpenCode v2
