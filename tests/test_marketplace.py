@@ -57,7 +57,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
             [sys.executable, str(CLI), "install", "--client", "codex", "--all", "--dry-run"],
             text=True,
         )
-        self.assertIn("codex plugin marketplace add Lightelligence/plugins", codex_out)
+        self.assertIn("codex plugin marketplace add Lightelligence/dv-plugins", codex_out)
         self.assertIn("codex plugin add dv-methodology-kit@lightelligence", codex_out)
         self.assertIn("codex plugin add xverif@lightelligence", codex_out)
 
@@ -65,7 +65,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
             [sys.executable, str(CLI), "install", "--client", "claude", "--all", "--dry-run"],
             text=True,
         )
-        self.assertIn("claude plugin marketplace add Lightelligence/plugins", claude_out)
+        self.assertIn("claude plugin marketplace add Lightelligence/dv-plugins", claude_out)
         self.assertIn("claude plugin install dv-methodology-kit@lightelligence", claude_out)
         self.assertIn("claude plugin install xverif@lightelligence", claude_out)
 

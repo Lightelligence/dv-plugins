@@ -23,7 +23,7 @@ Each plugin stays in its own independent Git repository and is referenced cleanl
 ### Codex
 
 ```bash
-codex plugin marketplace add Lightelligence/plugins
+codex plugin marketplace add Lightelligence/dv-plugins
 codex plugin add dv-methodology-kit@lightelligence
 codex plugin add xverif@lightelligence
 codex plugin list --marketplace lightelligence
@@ -34,7 +34,7 @@ codex plugin list --marketplace lightelligence
 Run in a trusted Claude Code session:
 
 ```text
-/plugin marketplace add Lightelligence/plugins
+/plugin marketplace add Lightelligence/dv-plugins
 /plugin install dv-methodology-kit@lightelligence
 /plugin install xverif@lightelligence
 ```
@@ -42,7 +42,7 @@ Run in a trusted Claude Code session:
 Or via CLI:
 
 ```bash
-claude plugin marketplace add Lightelligence/plugins
+claude plugin marketplace add Lightelligence/dv-plugins
 claude plugin install dv-methodology-kit@lightelligence
 claude plugin install xverif@lightelligence
 ```
@@ -122,7 +122,7 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 ## Repository Layout
 
 ```text
-plugins/
+dv-plugins/
 ├── catalog/
 │   └── plugins.json                     # Single source of truth for all plugins
 ├── .agents/plugins/marketplace.json     # Generated Codex native marketplace

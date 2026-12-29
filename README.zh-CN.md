@@ -23,7 +23,7 @@ Lightelligence 统一 Agent 插件市场，将 `dv-methodology-kit` 与 `xverif`
 ### 1. Codex
 
 ```bash
-codex plugin marketplace add Lightelligence/plugins
+codex plugin marketplace add Lightelligence/dv-plugins
 codex plugin add dv-methodology-kit@lightelligence
 codex plugin add xverif@lightelligence
 codex plugin list --marketplace lightelligence
@@ -34,7 +34,7 @@ codex plugin list --marketplace lightelligence
 在受信任的 Claude Code 会话中执行：
 
 ```text
-/plugin marketplace add Lightelligence/plugins
+/plugin marketplace add Lightelligence/dv-plugins
 /plugin install dv-methodology-kit@lightelligence
 /plugin install xverif@lightelligence
 ```
@@ -42,7 +42,7 @@ codex plugin list --marketplace lightelligence
 或使用 CLI：
 
 ```bash
-claude plugin marketplace add Lightelligence/plugins
+claude plugin marketplace add Lightelligence/dv-plugins
 claude plugin install dv-methodology-kit@lightelligence
 claude plugin install xverif@lightelligence
 ```

@@ -6,7 +6,7 @@
     "name": "Lightelligence",
     "url": "https://github.com/Lightelligence"
   },
-  "repository": "https://github.com/Lightelligence/plugins",
+  "repository": "https://github.com/Lightelligence/dv-plugins",
   "plugins": [
     {
       "name": "dv-methodology-kit",
