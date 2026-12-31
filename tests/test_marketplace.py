@@ -31,7 +31,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
 
         expected_urls = {
             "dv-methodology-kit": "https://github.com/Lightelligence/dv-methodology-kit.git",
-            "xverif": "https://github.com/Lightelligence/xverif.git",
+            "xverif": "https://github.com/Lightelligence/xverif-plugin.git",
         }
         for manifest in (codex, claude):
             by_name = {p["name"]: p for p in manifest["plugins"]}
@@ -51,7 +51,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
             text=True,
         )
         self.assertIn("agy plugin install https://github.com/Lightelligence/dv-methodology-kit", agy_out)
-        self.assertIn("agy plugin install https://github.com/Lightelligence/xverif", agy_out)
+        self.assertIn("agy plugin install https://github.com/Lightelligence/xverif-plugin", agy_out)
 
         codex_out = subprocess.check_output(
             [sys.executable, str(CLI), "install", "--client", "codex", "--all", "--dry-run"],

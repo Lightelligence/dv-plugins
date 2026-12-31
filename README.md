@@ -15,8 +15,8 @@ Each plugin stays in its own independent Git repository and is referenced cleanl
 
 | Plugin | Marketplace ID | Repository | Capabilities |
 | :--- | :--- | :--- | :--- |
-| **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 DV/perf/infra skills, deterministic log/regression/coverage/diff analyzers, checklists, templates, protocol cards, XinAnRiver RHEL/LSF hooks & rules |
-| **xverif** | `xverif@lightelligence` | [Lightelligence/xverif](https://github.com/Lightelligence/xverif) | 5 verification skills (`xverif`, `x-npi`, `xsimdebug`, `xverif-admin`, `xwiki`) + unified stdio MCP server for FSDB waveform debug, coverage, bit calculations, logs, and SVA |
+| **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 project-agnostic DV/perf/infra skills, deterministic zero-license VCS/RAL/GLS/reset/coverage/diff analyzers, checklists, templates & generic RHEL/LSF guardrails |
+| **xverif** | `xverif@lightelligence` | [Lightelligence/xverif-plugin](https://github.com/Lightelligence/xverif-plugin) | 5 verification skills (`xverif`, `x-npi`, `xsimdebug`, `xverif-admin`, `xwiki`) + unified stdio MCP server for FSDB waveform debug, coverage, bit calculations, logs, and SVA |
 
 ## Quick Install by Client
 
@@ -55,7 +55,7 @@ claude plugin install xverif@lightelligence
 
 ```bash
 agy plugin install https://github.com/Lightelligence/dv-methodology-kit
-agy plugin install https://github.com/Lightelligence/xverif
+agy plugin install https://github.com/Lightelligence/xverif-plugin
 agy plugin list
 ```
 
@@ -117,7 +117,7 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 
 ## Runtime Notes for RHEL / LSF (`xverif` + `dv-methodology-kit`)
 
-- For licensed VCS/Verdi/FSDB/VDB queries via `xverif`, source your project EDA environment (e.g. `env/digital_env.sh`) and export `XVERIF_MCP_BACKEND=lsf` and `XVERIF_LSF_SESSION_QUEUE=syn` before launching your agent host. See [xverif plugin docs](https://github.com/Lightelligence/xverif/blob/master/doc/plugin.md) and [dv-methodology-kit xverif integration](https://github.com/Lightelligence/dv-methodology-kit/blob/main/integrations/xverif.md).
+- For licensed VCS/Verdi/FSDB/VDB queries via `xverif`, source your project EDA environment and export `XVERIF_MCP_BACKEND=lsf` and `XVERIF_LSF_SESSION_QUEUE=syn` before launching your agent host. See [xverif-plugin README](https://github.com/Lightelligence/xverif-plugin).
 - Avoid registering duplicate manual `xverif` MCP entries alongside the `xverif` plugin.
 
 ## Adding a New Plugin to the Marketplace

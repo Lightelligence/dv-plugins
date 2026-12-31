@@ -15,8 +15,8 @@ Lightelligence 统一 Agent 插件市场，将 `dv-methodology-kit` 与 `xverif`
 
 | 插件 | Marketplace ID | 仓库 | 核心能力 |
 | :--- | :--- | :--- | :--- |
-| **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 个 DV/性能/EDA 基础设施 Skill、确定性日志/回归/覆盖率/Diff 分析脚本、Checklist、模板、协议卡与 RHEL/LSF 规则 |
-| **xverif** | `xverif@lightelligence` | [Lightelligence/xverif](https://github.com/Lightelligence/xverif) | 5 个验证调试 Skill（`xverif`、`x-npi`、`xsimdebug`、`xverif-admin`、`xwiki`）+ 统一 stdio MCP 服务（FSDB 波形、覆盖率、位运算、日志与 SVA） |
+| **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 个跨项目通用 DV/性能/EDA 基础设施 Skill、确定性零 license VCS/RAL/GLS/复位/覆盖率/Diff 分析脚本、Checklist、模板与通用 RHEL/LSF 规则 |
+| **xverif** | `xverif@lightelligence` | [Lightelligence/xverif-plugin](https://github.com/Lightelligence/xverif-plugin) | 5 个验证调试 Skill（`xverif`、`x-npi`、`xsimdebug`、`xverif-admin`、`xwiki`）+ 统一 stdio MCP 服务（FSDB 波形、覆盖率、位运算、日志与 SVA） |
 
 ## 四端快速安装
 
@@ -55,7 +55,7 @@ claude plugin install xverif@lightelligence
 
 ```bash
 agy plugin install https://github.com/Lightelligence/dv-methodology-kit
-agy plugin install https://github.com/Lightelligence/xverif
+agy plugin install https://github.com/Lightelligence/xverif-plugin
 agy plugin list
 ```
 
