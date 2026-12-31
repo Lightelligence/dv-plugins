@@ -87,17 +87,21 @@ def _check_single_plugin(plugin: dict[str, Any], checkout: Path) -> dict[str, An
                 "returncode": doc_proc.returncode,
             }
             if doc_proc.returncode != 0:
-                # Some plugins' doctor may report missing optional runtime deps (e.g. FastMCP venv before init)
-                # Parse JSON output if available to distinguish manifest errors vs uninitialized runtime.
                 stdout_txt = doc_proc.stdout.strip()
                 stderr_txt = doc_proc.stderr.strip()
-                info["doctor"]["output"] = (stdout_txt or stderr_txt)[:600]
-                if "plugin.json" in stdout_txt or "manifest" in stdout_txt.lower() or "Traceback" in stderr_txt:
-                    errors.append(f"{script_rel} doctor failed (rc={doc_proc.returncode})")
-                else:
+                combined_txt = f"{stdout_txt}\n{stderr_txt}".strip()
+                info["doctor"]["output"] = combined_txt[:600]
+                is_optional_runtime_gap = (
+                    "ModuleNotFoundError" in combined_txt
+                    or "requires a POSIX/Linux environment" in combined_txt
+                    or "not initialized" in combined_txt.lower()
+                )
+                if is_optional_runtime_gap and "manifest" not in combined_txt.lower() and "plugin.json" not in combined_txt:
                     warnings.append(
-                        f"{script_rel} doctor exited {doc_proc.returncode} (likely uninitialized local runtime/venv; non-fatal in clean CI)"
+                        f"{script_rel} doctor exited {doc_proc.returncode} (uninitialized optional runtime dependency; non-fatal in clean CI)"
                     )
+                else:
+                    errors.append(f"{script_rel} doctor failed (rc={doc_proc.returncode})")
 
     info["ok"] = len(errors) == 0
     info["errors"] = errors
