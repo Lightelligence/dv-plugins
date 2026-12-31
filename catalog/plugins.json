@@ -102,6 +102,62 @@
           }
         }
       }
+    },
+    {
+      "name": "claude-kit",
+      "displayName": "RTL / SoC Design Kit (claude-kit)",
+      "description": "Clean RTL/SoC design & integration plugin: 16 RTL/CRG/register/memmap/integration/PD skills, 14 protocol/VIP packs, Verilog coding rules, and lightweight soc-lsp MCP (with on-demand silicon-crew generators).",
+      "repo": "Lightelligence/claude_kit",
+      "homepage": "https://github.com/Lightelligence/claude_kit",
+      "gitUrl": "https://github.com/Lightelligence/claude_kit.git",
+      "codexCategory": "Developer Tools",
+      "claudeCategory": "development",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "clients": [
+        "codex",
+        "claude-code",
+        "antigravity",
+        "opencode"
+      ],
+      "tags": [
+        "asic",
+        "rtl",
+        "soc",
+        "verilog",
+        "crg",
+        "registers",
+        "soc-lsp",
+        "protocols"
+      ],
+      "opencode": {
+        "script": "scripts/claude_kit_plugin.py",
+        "args": [
+          "opencode"
+        ],
+        "fallback": {
+          "skills": [
+            "skills"
+          ],
+          "instructions": [
+            "rules/RTL_SOC.md"
+          ],
+          "mcp": {
+            "servers": {
+              "soc-lsp": {
+                "type": "local",
+                "command": [
+                  "${PYTHON}",
+                  "scripts/claude_kit_plugin.py",
+                  "serve-lsp"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

@@ -20,7 +20,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
     def test_validate_passes_and_manifests_stay_in_sync(self) -> None:
         proc = subprocess.run([sys.executable, str(VALIDATE)], capture_output=True, text=True, check=False)
         self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
-        self.assertIn("OK: validated 2 plugins", proc.stdout)
+        self.assertIn("OK: validated 3 plugins", proc.stdout)
 
     def test_codex_and_claude_manifests_include_both_plugins(self) -> None:
         codex = json.loads((REPO_ROOT / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
@@ -33,6 +33,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
         expected_urls = {
             "dv-methodology-kit": "https://github.com/Lightelligence/dv-methodology-kit.git",
             "xverif": "https://github.com/Lightelligence/xverif-plugin.git",
+            "claude-kit": "https://github.com/Lightelligence/claude_kit.git",
         }
         for manifest in (codex, claude):
             by_name = {p["name"]: p for p in manifest["plugins"]}
@@ -44,7 +45,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
         out = subprocess.check_output([sys.executable, str(CLI), "list", "--json"], text=True)
         data = json.loads(out)
         self.assertEqual(data["marketplace"], "lightelligence")
-        self.assertEqual([p["name"] for p in data["plugins"]], ["dv-methodology-kit", "xverif"])
+        self.assertEqual([p["name"] for p in data["plugins"]], ["dv-methodology-kit", "xverif", "claude-kit"])
 
     def test_install_dry_run_for_agy_codex_and_claude(self) -> None:
         agy_out = subprocess.check_output(
@@ -53,6 +54,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
         )
         self.assertIn("agy plugin install https://github.com/Lightelligence/dv-methodology-kit", agy_out)
         self.assertIn("agy plugin install https://github.com/Lightelligence/xverif-plugin", agy_out)
+        self.assertIn("agy plugin install https://github.com/Lightelligence/claude_kit", agy_out)
 
         codex_out = subprocess.check_output(
             [sys.executable, str(CLI), "install", "--client", "codex", "--all", "--dry-run"],
@@ -61,6 +63,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
         self.assertIn("codex plugin marketplace add Lightelligence/dv-plugins", codex_out)
         self.assertIn("codex plugin add dv-methodology-kit@lightelligence", codex_out)
         self.assertIn("codex plugin add xverif@lightelligence", codex_out)
+        self.assertIn("codex plugin add claude-kit@lightelligence", codex_out)
 
         claude_out = subprocess.check_output(
             [sys.executable, str(CLI), "install", "--client", "claude", "--all", "--dry-run"],
@@ -69,6 +72,7 @@ class TestMarketplaceCatalog(unittest.TestCase):
         self.assertIn("claude plugin marketplace add Lightelligence/dv-plugins", claude_out)
         self.assertIn("claude plugin install dv-methodology-kit@lightelligence", claude_out)
         self.assertIn("claude plugin install xverif@lightelligence", claude_out)
+        self.assertIn("claude plugin install claude-kit@lightelligence", claude_out)
 
 
 class TestOpenCodeAndAgyGenerators(unittest.TestCase):
@@ -105,12 +109,29 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
             "}))\n",
             encoding="utf-8",
         )
-        return dv, xv
+        ck = base / "claude-kit"
+        (ck / "skills" / "rtl-design").mkdir(parents=True)
+        (ck / "rules").mkdir(parents=True)
+        (ck / "rules" / "RTL_SOC.md").write_text("# RTL/SoC rules\n", encoding="utf-8")
+        (ck / "scripts").mkdir(parents=True)
+        (ck / "scripts" / "claude_kit_plugin.py").write_text(
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "root = Path(__file__).resolve().parent.parent\n"
+            "print(json.dumps({\n"
+            "  '$schema': 'https://opencode.ai/config.json',\n"
+            "  'skills': [str(root / 'skills')],\n"
+            "  'instructions': [str(root / 'rules' / 'RTL_SOC.md')],\n"
+            "  'mcp': {'servers': {'soc-lsp': {'type': 'local', 'command': [sys.executable, str(Path(__file__).resolve()), 'serve-lsp']}}},\n"
+            "}))\n",
+            encoding="utf-8",
+        )
+        return dv, xv, ck
 
-    def test_opencode_combines_both_plugins_and_preserves_merged_user_config(self) -> None:
+    def test_opencode_combines_all_plugins_and_preserves_merged_user_config(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            dv, xv = self._make_mock_checkouts(root)
+            dv, xv, ck = self._make_mock_checkouts(root)
             existing = root / "user_opencode.json"
             original = {
                 "$schema": "https://opencode.ai/config.json",
@@ -149,6 +170,7 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
                     "/custom/team/skills",
                     str((dv / "skills").resolve()),
                     str((xv / "skills").resolve()),
+                    str((ck / "skills").resolve()),
                 ],
             )
             self.assertEqual(
@@ -157,12 +179,15 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
                     "/custom/team/AGENTS.md",
                     str((dv / "rules" / "AGENTS.md").resolve()),
                     str((dv / "rules" / "performance.md").resolve()),
+                    str((ck / "rules" / "RTL_SOC.md").resolve()),
                 ],
             )
             servers = merged["mcp"]["servers"]
             self.assertIn("existing-tool", servers)
             self.assertIn("xverif", servers)
+            self.assertIn("soc-lsp", servers)
             self.assertEqual(servers["xverif"]["type"], "local")
+            self.assertEqual(servers["soc-lsp"]["type"], "local")
             # Confirm --merge never mutates the existing file
             self.assertEqual(json.loads(existing.read_text(encoding="utf-8")), original)
 
@@ -191,7 +216,7 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
     def test_agy_plugins_json_groups_shared_parent_directory(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            dv, xv = self._make_mock_checkouts(root)
+            dv, xv, ck = self._make_mock_checkouts(root)
             out = subprocess.check_output(
                 [sys.executable, str(CLI), "agy-plugins-json", "--all", "--dir", str(root)],
                 text=True,
@@ -203,7 +228,7 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
                     "entries": [
                         {
                             "path": str(root.resolve()),
-                            "include_only": [dv.name, xv.name],
+                            "include_only": [dv.name, xv.name, ck.name],
                         }
                     ]
                 },
@@ -288,6 +313,21 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            ck = root / "claude-kit"
+            (ck / "skills" / "rtl-design").mkdir(parents=True)
+            (ck / "skills" / "rtl-design" / "SKILL.md").write_text("---\nname: rtl-design\n---\n", encoding="utf-8")
+            (ck / "rules").mkdir(parents=True)
+            (ck / "rules" / "RTL_SOC.md").write_text("# RTL rules\n", encoding="utf-8")
+            (ck / "plugin.json").write_text(json.dumps({"name": "claude-kit", "version": "0.4.0"}), encoding="utf-8")
+            (ck / "scripts").mkdir(parents=True)
+            (ck / "scripts" / "claude_kit_plugin.py").write_text(
+                "import json, sys\n"
+                "cmd = sys.argv[1]\n"
+                "if cmd == 'doctor': print(json.dumps({'ok': True}))\n"
+                "elif cmd == 'opencode': print(json.dumps({'skills': ['skills'], 'instructions': ['rules/RTL_SOC.md'], 'mcp': {'servers': {'soc-lsp': {'type': 'local', 'command': ['python3', 'serve-lsp']}}}}))\n",
+                encoding="utf-8",
+            )
+
             proc = subprocess.run(
                 [
                     sys.executable,
@@ -296,6 +336,8 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
                     f"dv-methodology-kit={dv}",
                     "--plugin-path",
                     f"xverif={xv}",
+                    "--plugin-path",
+                    f"claude-kit={ck}",
                 ],
                 capture_output=True,
                 text=True,
@@ -306,7 +348,10 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
             self.assertTrue(report["ok"])
             self.assertTrue(report["opencode_combined_ok"])
             self.assertTrue(report["agy_plugins_json_ok"])
-            self.assertEqual({p["name"]: p["version"] for p in report["plugins"]}, {"dv-methodology-kit": "0.8.0", "xverif": "1.1.0"})
+            self.assertEqual(
+                {p["name"]: p["version"] for p in report["plugins"]},
+                {"dv-methodology-kit": "0.8.0", "xverif": "1.1.0", "claude-kit": "0.4.0"},
+            )
 
     def test_probe_upstreams_semver_tag_selection(self) -> None:
         sys.path.insert(0, str(REPO_ROOT / "scripts"))

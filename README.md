@@ -17,6 +17,7 @@ Each plugin stays in its own independent Git repository and is referenced cleanl
 | :--- | :--- | :--- | :--- |
 | **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 project-agnostic DV/perf/infra skills, deterministic zero-license VCS/RAL/GLS/reset/coverage/diff analyzers, checklists, templates & generic RHEL/LSF guardrails |
 | **xverif** | `xverif@lightelligence` | [Lightelligence/xverif-plugin](https://github.com/Lightelligence/xverif-plugin) | 5 verification skills (`xverif`, `x-npi`, `xsimdebug`, `xverif-admin`, `xwiki`) + unified stdio MCP server for FSDB waveform debug, coverage, bit calculations, logs, and SVA |
+| **RTL / SoC Design Kit** | `claude-kit@lightelligence` | [Lightelligence/claude_kit](https://github.com/Lightelligence/claude_kit) | 16 RTL/CRG/register/memmap/integration/PD skills, 14 protocol/VIP packs, Verilog coding rules & lightweight default `soc-lsp` MCP (opt-in `silicon-crew` generators) |
 
 ## Quick Install by Client
 
@@ -26,6 +27,8 @@ Each plugin stays in its own independent Git repository and is referenced cleanl
 codex plugin marketplace add Lightelligence/dv-plugins
 codex plugin add dv-methodology-kit@lightelligence
 codex plugin add xverif@lightelligence
+# Optional for RTL/SoC design & integration (or soc-lsp + protocol packs):
+codex plugin add claude-kit@lightelligence
 codex plugin list --marketplace lightelligence
 ```
 
@@ -45,6 +48,8 @@ Or via CLI:
 claude plugin marketplace add Lightelligence/dv-plugins
 claude plugin install dv-methodology-kit@lightelligence
 claude plugin install xverif@lightelligence
+# Optional for RTL/SoC design & integration (or soc-lsp + protocol packs):
+claude plugin install claude-kit@lightelligence
 ```
 
 ### Antigravity CLI (`agy`)
@@ -56,6 +61,7 @@ claude plugin install xverif@lightelligence
 ```bash
 agy plugin install https://github.com/Lightelligence/dv-methodology-kit
 agy plugin install https://github.com/Lightelligence/xverif-plugin
+agy plugin install https://github.com/Lightelligence/claude_kit
 agy plugin list
 ```
 
