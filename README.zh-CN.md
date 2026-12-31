@@ -139,7 +139,12 @@ python3 scripts/lightelligence_marketplace.py pin --unpin dv-methodology-kit
 python3 scripts/check_upstreams.py --mode latest
 ```
 
-仓库内置 `.github/workflows/upstream-health.yml`，每周自动定时（并支持手动 `workflow_dispatch`）巡检所有上游插件兼容性。
+仓库内置 `.github/workflows/upstream-health.yml`，支持三种联动触发：
+- **每日定时拉取**（04:00 UTC+8，紧跟 `xverif-plugin` 03:00 上游同步之后，零额外 Secret）；
+- **即时事件推送**（监听 `repository_dispatch: upstream-plugin-updated`；在上游插件仓配置 `DV_PLUGINS_DISPATCH_TOKEN` Secret 即可秒级联动，未配置时静默回退到每日定时）；
+- **手动触发**（`workflow_dispatch`，可选 `mode=latest/pinned` 与 `pin_releases=true`）。
+
+若已锁定 `ref` 的插件发布了新 Release tag（或手动勾选 `pin_releases`），CI 会先跑完跨仓校验，再自动创建/更新滚动 PR（`sync/plugin-releases`）交由人工审阅合并，不静默自动合入。
 
 ## 后续接入新插件
 

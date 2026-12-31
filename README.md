@@ -139,7 +139,9 @@ python3 scripts/lightelligence_marketplace.py pin --unpin dv-methodology-kit
 python3 scripts/check_upstreams.py --mode latest
 ```
 
-A scheduled GitHub Actions workflow (`.github/workflows/upstream-health.yml`) runs this cross-repo health check weekly and on demand (`workflow_dispatch`).
+A scheduled GitHub Actions workflow (`.github/workflows/upstream-health.yml`) runs daily at **04:00 UTC+8** (1 hour after `xverif-plugin`'s 03:00 upstream sync), on demand (`workflow_dispatch`), and immediately on `repository_dispatch` (`type: upstream-plugin-updated`). When any pinned plugin publishes a newer release tag (or when manually run with `pin_releases=true`), it verifies the new tag and opens/updates a rolling PR (`sync/plugin-releases`) for human review.
+
+To enable immediate push-triggered checks from an upstream plugin repo, configure a fine-grained PAT secret `DV_PLUGINS_DISPATCH_TOKEN` (with `contents: write` on `Lightelligence/dv-plugins`) in the upstream repo; without the secret, the daily schedule still verifies automatically with zero extra setup.
 
 ## Adding a New Plugin to the Marketplace
 

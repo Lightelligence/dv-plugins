@@ -308,6 +308,20 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
             self.assertTrue(report["agy_plugins_json_ok"])
             self.assertEqual({p["name"]: p["version"] for p in report["plugins"]}, {"dv-methodology-kit": "0.8.0", "xverif": "1.1.0"})
 
+    def test_probe_upstreams_semver_tag_selection(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import probe_upstreams as pu
+
+        self.assertEqual(
+            pu.select_latest_release_tag(["v0.6.0", "v0.8.0", "v0.7.5", "draft-tag"]),
+            "v0.8.0",
+        )
+        self.assertEqual(
+            pu.select_latest_release_tag(["xverif-1.0.0", "xverif-1.10.0", "xverif-1.2.0"]),
+            "xverif-1.10.0",
+        )
+        self.assertIsNone(pu.select_latest_release_tag(["nightly", "wip"]))
+
 
 if __name__ == "__main__":
     unittest.main()

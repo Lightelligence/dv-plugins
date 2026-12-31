@@ -1,9 +1,12 @@
-name: Upstream Plugin Health Check
+name: Upstream Plugin Health Check & Sync
 
 on:
   schedule:
-    # Weekly Monday 02:00 UTC cross-repo check
-    - cron: "0 2 * * 1"
+    # Daily at 04:00 Asia/Shanghai (UTC+8) == 20:00 UTC (1 hour after xverif-plugin 03:00 sync)
+    - cron: "0 20 * * *"
+  repository_dispatch:
+    # Immediate trigger from upstream plugin repos (dv-methodology-kit / xverif-plugin)
+    types: [upstream-plugin-updated]
   workflow_dispatch:
     inputs:
       mode:
@@ -14,22 +17,101 @@ on:
         options:
           - latest
           - pinned
+      pin_releases:
+        description: "Pin all plugins with release tags in catalog/plugins.json and open a rolling PR"
+        required: false
+        default: false
+        type: boolean
   pull_request:
     paths:
       - "catalog/plugins.json"
       - "scripts/lightelligence_marketplace.py"
       - "scripts/check_upstreams.py"
+      - "scripts/probe_upstreams.py"
       - ".github/workflows/upstream-health.yml"
 
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-health-and-sync
+  cancel-in-progress: false
+
 jobs:
-  health-check:
+  health-check-and-sync:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Validate marketplace manifests
-        run: python scripts/validate.py
+
+      - name: Log trigger context
+        run: |
+          echo "Event: ${{ github.event_name }}"
+          echo "Dispatch plugin: ${{ github.event.client_payload.plugin || 'all' }}"
+          echo "Dispatch ref: ${{ github.event.client_payload.ref || 'default' }}"
+
+      - name: Validate marketplace manifests & unit tests
+        run: |
+          python scripts/validate.py
+          python -m unittest discover -s tests -v
+
       - name: Check all upstream plugins and combined config generation
         run: python scripts/check_upstreams.py --mode "${{ inputs.mode || 'latest' }}"
+
+      - name: Probe upstream release tags and open rolling pin PR if needed
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_PIN_ALL: ${{ inputs.pin_releases || false }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          probe = json.loads(subprocess.check_output(["python3", "scripts/probe_upstreams.py"], text=True))
+          print(json.dumps(probe, indent=2))
+
+          force_pin = os.environ.get("FORCE_PIN_ALL", "false").lower() == "true"
+          targets = probe["all_latest_tags"] if force_pin else probe["pinned_updates"]
+          if not targets:
+              print("No pinned plugin release updates to apply.")
+              raise SystemExit(0)
+
+          pin_args = [f"{name}={tag}" for name, tag in sorted(targets.items())]
+          subprocess.run(["python3", "scripts/lightelligence_marketplace.py", "pin", *pin_args], check=True)
+          subprocess.run(["python3", "scripts/validate.py"], check=True)
+          subprocess.run(["python3", "-m", "unittest", "discover", "-s", "tests", "-v"], check=True)
+          subprocess.run(["python3", "scripts/check_upstreams.py", "--mode", "pinned"], check=True)
+
+          status = subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()
+          if not status:
+              print("Catalog already up to date with target release tags.")
+              raise SystemExit(0)
+
+          summary = ", ".join(pin_args)
+          branch = "sync/plugin-releases"
+          title = f"chore(sync): update pinned plugin releases ({summary})"
+          body = (
+              f"Automatically verified and updated pinned plugin release tags: `{summary}`.\n\n"
+              "- Verified `scripts/validate.py`, unit tests, and `scripts/check_upstreams.py --mode pinned`.\n"
+              "- Human review & merge required before publishing to downstream teams."
+          )
+          subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+          subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+          subprocess.run(["git", "checkout", "-B", branch], check=True)
+          subprocess.run(["git", "add", "catalog/plugins.json", ".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json"], check=True)
+          subprocess.run(["git", "commit", "-m", title], check=True)
+          subprocess.run(["git", "push", "--force-with-lease", "origin", branch], check=True)
+
+          open_pr = subprocess.check_output(
+              ["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number", "--jq", ".[0].number // empty"],
+              text=True,
+          ).strip()
+          if not open_pr:
+              subprocess.run(["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body], check=True)
+          else:
+              subprocess.run(["gh", "pr", "edit", open_pr, "--title", title, "--body", body], check=True)
+          PY
