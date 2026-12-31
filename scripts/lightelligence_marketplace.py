@@ -162,6 +162,10 @@ def validate_repo(repo_root: Path = REPO_ROOT) -> list[str]:
         if policy.get("authentication") not in ALLOWED_AUTH_POLICIES:
             errors.append(f"plugins[{idx}].policy.authentication invalid: {policy.get('authentication')!r}")
 
+        ref = item.get("ref")
+        if ref is not None and (not isinstance(ref, str) or not ref.strip() or any(c.isspace() for c in ref)):
+            errors.append(f"plugins[{idx}].ref must be a non-empty git ref without whitespace: {ref!r}")
+
     try:
         actual_codex = json.loads(codex_file.read_text(encoding="utf-8"))
         expected_codex = build_codex_marketplace(catalog)
@@ -213,6 +217,40 @@ def parse_plugin_paths(entries: list[str] | None) -> dict[str, Path]:
     return overrides
 
 
+def parse_ref_overrides(entries: list[str] | None) -> dict[str, str]:
+    overrides: dict[str, str] = {}
+    for entry in entries or []:
+        if "=" not in entry:
+            raise ValueError(f"invalid --ref {entry!r}; expected NAME=GIT_REF")
+        name, ref = entry.split("=", 1)
+        name, ref = name.strip(), ref.strip()
+        if not name or not ref or any(c.isspace() for c in ref):
+            raise ValueError(f"invalid --ref {entry!r}; expected NAME=GIT_REF without whitespace")
+        overrides[name] = ref
+    return overrides
+
+
+def pin_catalog_refs(
+    pins: dict[str, str],
+    unpins: list[str] | None = None,
+    repo_root: Path = REPO_ROOT,
+) -> dict[str, Any]:
+    catalog_file = repo_root / "catalog" / "plugins.json"
+    catalog = load_catalog(catalog_file)
+    by_name = {item["name"]: item for item in catalog["plugins"]}
+    for name in list(pins) + list(unpins or []):
+        if name not in by_name:
+            raise ValueError(f"unknown plugin {name!r}; available: {', '.join(sorted(by_name))}")
+    for name, ref in pins.items():
+        by_name[name]["ref"] = ref
+    for name in unpins or []:
+        by_name[name].pop("ref", None)
+        by_name[name].pop("sha", None)
+    catalog_file.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+    write_generated_manifests(repo_root)
+    return catalog
+
+
 def resolve_plugin_checkout(
     plugin: dict[str, Any],
     sync_dir: Path,
@@ -227,29 +265,51 @@ def sync_plugins(
     plugins: list[dict[str, Any]],
     sync_dir: Path,
     dry_run: bool = False,
+    *,
+    latest: bool = False,
+    ref_overrides: dict[str, str] | None = None,
+    shallow: bool = False,
 ) -> list[dict[str, Any]]:
     resolved_dir = sync_dir.expanduser().resolve()
+    overrides = ref_overrides or {}
     results: list[dict[str, Any]] = []
     if not dry_run:
         resolved_dir.mkdir(parents=True, exist_ok=True)
     for plugin in plugins:
         dest = resolved_dir / plugin["name"]
+        target_ref = overrides.get(plugin["name"]) or (None if latest else plugin.get("ref"))
+        cmds: list[list[str]] = []
         if (dest / ".git").exists():
-            cmd = ["git", "-C", str(dest), "pull", "--ff-only"]
-            action = "update"
+            if target_ref:
+                cmds.append(["git", "-C", str(dest), "fetch", "--tags", "--force", "origin"])
+                cmds.append(["git", "-C", str(dest), "checkout", "--detach", target_ref])
+                action = f"checkout({target_ref})"
+            else:
+                cmds.append(["git", "-C", str(dest), "pull", "--ff-only"])
+                action = "update"
         else:
-            cmd = ["git", "clone", plugin["gitUrl"], str(dest)]
-            action = "clone"
+            if target_ref:
+                cmds.append(["git", "clone", "--branch", target_ref, "--depth", "1", plugin["gitUrl"], str(dest)])
+                action = f"clone({target_ref})"
+            elif shallow:
+                cmds.append(["git", "clone", "--depth", "1", plugin["gitUrl"], str(dest)])
+                action = "clone(shallow)"
+            else:
+                cmds.append(["git", "clone", plugin["gitUrl"], str(dest)])
+                action = "clone"
         results.append(
             {
                 "plugin": plugin["name"],
                 "action": action,
+                "ref": target_ref or "HEAD",
                 "path": str(dest),
-                "command": cmd,
+                "command": cmds[-1],
+                "commands": cmds,
             }
         )
         if not dry_run:
-            subprocess.run(cmd, check=True)
+            for cmd in cmds:
+                subprocess.run(cmd, check=True)
     return results
 
 
@@ -273,8 +333,11 @@ def _resolve_opencode_fragment(plugin: dict[str, Any], checkout: Path) -> dict[s
         script_path = checkout / script_rel
         if script_path.is_file():
             args = [sys.executable, str(script_path), *spec.get("args", ["opencode"])]
-            proc = subprocess.run(args, capture_output=True, text=True, check=True)
-            return json.loads(proc.stdout)
+            proc = subprocess.run(args, capture_output=True, text=True, check=False)
+            if proc.returncode == 0 and proc.stdout.strip():
+                return json.loads(proc.stdout)
+            if not spec.get("fallback"):
+                raise subprocess.CalledProcessError(proc.returncode, args, output=proc.stdout, stderr=proc.stderr)
 
     fallback = spec.get("fallback", {})
     fragment: dict[str, Any] = {"$schema": "https://opencode.ai/config.json"}
@@ -421,11 +484,17 @@ def main(argv: list[str] | None = None) -> int:
     p_list = sub.add_parser("list", help="list plugins in the Lightelligence marketplace")
     p_list.add_argument("--json", action="store_true", help="output catalog as JSON")
 
-    p_sync = sub.add_parser("sync", help="clone or update plugin checkouts locally")
+    p_sync = sub.add_parser("sync", help="clone or update plugin checkouts locally (respects catalog `ref` unless --latest)")
     p_sync.add_argument("plugins", nargs="*", help="plugin names (defaults to all)")
     p_sync.add_argument("--all", action="store_true", help="sync all cataloged plugins")
     p_sync.add_argument("--dir", type=Path, default=default_sync_dir(), help="local directory for plugin checkouts")
+    p_sync.add_argument("--latest", action="store_true", help="ignore pinned catalog `ref` and track latest default branch")
+    p_sync.add_argument("--ref", action="append", help="override git ref per plugin (NAME=TAG_OR_BRANCH)")
     p_sync.add_argument("--dry-run", action="store_true", help="print git commands without executing")
+
+    p_pin = sub.add_parser("pin", help="pin or unpin plugin `ref` tags in catalog/plugins.json and regenerate manifests")
+    p_pin.add_argument("specs", nargs="*", help="NAME=GIT_REF pairs to pin (e.g. dv-methodology-kit=v0.8.0)")
+    p_pin.add_argument("--unpin", action="append", default=[], help="plugin name(s) to unpin back to default branch")
 
     p_install = sub.add_parser("install", help="install plugins for a specific agent client")
     p_install.add_argument("--client", required=True, choices=["agy", "codex", "claude", "opencode"])
@@ -434,6 +503,8 @@ def main(argv: list[str] | None = None) -> int:
     p_install.add_argument("--dir", type=Path, default=default_sync_dir(), help="local checkout directory (for opencode or local agy)")
     p_install.add_argument("--from-dir", type=Path, default=None, help="install agy plugins from local synced directory")
     p_install.add_argument("--plugin-path", action="append", help="explicit NAME=/path/to/checkout override")
+    p_install.add_argument("--latest", action="store_true", help="ignore pinned catalog `ref` when syncing for OpenCode")
+    p_install.add_argument("--ref", action="append", help="override git ref per plugin (NAME=TAG_OR_BRANCH)")
     p_install.add_argument("--merge", type=Path, default=None, help="merge into an existing OpenCode JSON file (read-only unless --output is set)")
     p_install.add_argument("--output", type=Path, default=None, help="write generated OpenCode JSON to this file")
     p_install.add_argument("--no-sync", action="store_true", help="skip git sync before generating OpenCode config")
@@ -468,10 +539,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Repository:  {catalog['repository']}\n")
             for p in catalog["plugins"]:
                 clients = ", ".join(p.get("clients", []))
+                ref_label = p.get("ref") or "latest (default branch)"
                 print(f"- {p['name']}@{catalog['marketplace']}")
                 print(f"    Repo:        {p['homepage']}")
+                print(f"    Ref:         {ref_label}")
                 print(f"    Clients:     {clients}")
                 print(f"    Description: {p['description']}")
+        return 0
+
+    if args.command == "pin":
+        if not args.specs and not args.unpin:
+            parser.error("provide at least one NAME=GIT_REF or --unpin NAME")
+        pins = parse_ref_overrides(args.specs)
+        pin_catalog_refs(pins, unpins=args.unpin)
+        print("Updated catalog/plugins.json and regenerated client marketplace.json files")
         return 0
 
     if args.command == "generate":
@@ -493,10 +574,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "sync":
         plugins = select_plugins(catalog, args.plugins, args.all)
-        results = sync_plugins(plugins, args.dir, dry_run=args.dry_run)
+        ref_overrides = parse_ref_overrides(args.ref)
+        results = sync_plugins(
+            plugins,
+            args.dir,
+            dry_run=args.dry_run,
+            latest=args.latest,
+            ref_overrides=ref_overrides,
+        )
         for item in results:
             prefix = "[dry-run] " if args.dry_run else "[ok] "
-            print(f"{prefix}{item['action']} {item['plugin']}: {_format_cmd(item['command'])}")
+            cmd_str = " && ".join(_format_cmd(c) for c in item["commands"])
+            print(f"{prefix}{item['action']} {item['plugin']}: {cmd_str}")
         return 0
 
     if args.command == "agy-plugins-json":
@@ -527,10 +616,17 @@ def main(argv: list[str] | None = None) -> int:
             if not args.no_sync:
                 to_sync = [p for p in plugins if p["name"] not in overrides]
                 if to_sync:
-                    results = sync_plugins(to_sync, args.dir, dry_run=dry_run)
+                    ref_overrides = parse_ref_overrides(args.ref)
+                    results = sync_plugins(
+                        to_sync,
+                        args.dir,
+                        dry_run=dry_run,
+                        latest=args.latest,
+                        ref_overrides=ref_overrides,
+                    )
                     if dry_run:
                         for item in results:
-                            print(f"[dry-run] {_format_cmd(item['command'])}")
+                            print(f"[dry-run] {' && '.join(_format_cmd(c) for c in item['commands'])}")
                         return 0
             elif dry_run:
                 print("# Would generate OpenCode v2 config for:", ", ".join(p["name"] for p in plugins))

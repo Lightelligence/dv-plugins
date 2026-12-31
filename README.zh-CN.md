@@ -120,6 +120,27 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 - 使用 `xverif` 进行需要 EDA license 的 FSDB/VDB 查询前，请先 source 项目环境（如 `env/digital_env.sh`）并导出 `XVERIF_MCP_BACKEND=lsf` 与 `XVERIF_LSF_SESSION_QUEUE=syn`。
 - 请勿在启用 `xverif` 插件的同时重复手动注册同名的 `xverif` MCP 服务。
 
+## 版本锁定（Tag Pinning）与跨仓健康巡检
+
+默认情况下各插件跟踪其默认分支（`main`）。在 Tape-out 冻结期或共享 NFS 双通道部署（`stable` / `canary`）时，可在 `catalog/plugins.json` 中为任意插件锁定 Release tag：
+
+```bash
+# 锁定到指定 Release tag（自动更新 catalog/plugins.json 并重新生成客户端 marketplace.json）
+python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=v0.8.0
+
+# 默认按锁定 ref 同步（传 --latest 强制拉取最新默认分支，或 --ref NAME=TAG 临时覆盖）
+python3 scripts/lightelligence_marketplace.py sync --all
+python3 scripts/lightelligence_marketplace.py sync --all --latest
+
+# 解除锁定，恢复跟踪默认分支
+python3 scripts/lightelligence_marketplace.py pin --unpin dv-methodology-kit
+
+# 本地执行跨仓健康巡检（拉取所有上游插件、运行各插件 doctor 并校验联合 OpenCode / agy 配置）
+python3 scripts/check_upstreams.py --mode latest
+```
+
+仓库内置 `.github/workflows/upstream-health.yml`，每周自动定时（并支持手动 `workflow_dispatch`）巡检所有上游插件兼容性。
+
 ## 后续接入新插件
 
 1. 在目标插件仓库补齐多端清单：根目录 `plugin.json`（Agent Plugins 1.0.0）、`.antigravity-plugin/plugin.json`（可选 Antigravity 展示字段）、`.claude-plugin/plugin.json`。

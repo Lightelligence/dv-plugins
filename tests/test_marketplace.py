@@ -13,6 +13,7 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CLI = REPO_ROOT / "scripts" / "lightelligence_marketplace.py"
 VALIDATE = REPO_ROOT / "scripts" / "validate.py"
+CHECK_UPSTREAMS = REPO_ROOT / "scripts" / "check_upstreams.py"
 
 
 class TestMarketplaceCatalog(unittest.TestCase):
@@ -207,6 +208,105 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
                     ]
                 },
             )
+
+
+class TestTagPinningAndUpstreamHealth(unittest.TestCase):
+    def test_pin_unpin_and_sync_ref_modes(self) -> None:
+        import shutil
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        import lightelligence_marketplace as lm
+
+        with tempfile.TemporaryDirectory() as td:
+            fake_repo = Path(td) / "dv-plugins"
+            shutil.copytree(REPO_ROOT / "catalog", fake_repo / "catalog")
+            lm.write_generated_manifests(fake_repo)
+
+            # Pin dv-methodology-kit to v0.8.0
+            cat = lm.pin_catalog_refs({"dv-methodology-kit": "v0.8.0"}, repo_root=fake_repo)
+            self.assertEqual(lm.validate_repo(fake_repo), [])
+            codex = json.loads((fake_repo / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
+            claude = json.loads((fake_repo / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+            for m in (codex, claude):
+                by_name = {p["name"]: p for p in m["plugins"]}
+                self.assertEqual(by_name["dv-methodology-kit"]["source"].get("ref"), "v0.8.0")
+                self.assertNotIn("ref", by_name["xverif"]["source"])
+
+            # sync_plugins dry-run respects pinned ref, --latest overrides to default branch, --ref overrides per plugin
+            sync_root = Path(td) / "sync"
+            pinned_res = lm.sync_plugins(cat["plugins"], sync_root, dry_run=True, latest=False)
+            dv_pinned = next(r for r in pinned_res if r["plugin"] == "dv-methodology-kit")
+            self.assertEqual(dv_pinned["ref"], "v0.8.0")
+            self.assertIn("--branch", dv_pinned["command"])
+            self.assertIn("v0.8.0", dv_pinned["command"])
+
+            latest_res = lm.sync_plugins(cat["plugins"], sync_root, dry_run=True, latest=True)
+            dv_latest = next(r for r in latest_res if r["plugin"] == "dv-methodology-kit")
+            self.assertEqual(dv_latest["ref"], "HEAD")
+            self.assertNotIn("--branch", dv_latest["command"])
+
+            override_res = lm.sync_plugins(
+                cat["plugins"], sync_root, dry_run=True, ref_overrides={"xverif": "v1.1.0"}
+            )
+            xv_ov = next(r for r in override_res if r["plugin"] == "xverif")
+            self.assertEqual(xv_ov["ref"], "v1.1.0")
+            self.assertIn("v1.1.0", xv_ov["command"])
+
+            # Unpin removes ref cleanly
+            lm.pin_catalog_refs({}, unpins=["dv-methodology-kit"], repo_root=fake_repo)
+            self.assertEqual(lm.validate_repo(fake_repo), [])
+            codex2 = json.loads((fake_repo / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
+            self.assertNotIn("ref", next(p for p in codex2["plugins"] if p["name"] == "dv-methodology-kit")["source"])
+
+    def test_check_upstreams_offline_with_mock_checkouts(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dv = root / "dv-methodology-kit"
+            (dv / "skills" / "dv-dev").mkdir(parents=True)
+            (dv / "skills" / "dv-dev" / "SKILL.md").write_text("---\nname: dv-dev\n---\n", encoding="utf-8")
+            (dv / "rules").mkdir(parents=True)
+            (dv / "rules" / "AGENTS.md").write_text("# rules\n", encoding="utf-8")
+            (dv / "plugin.json").write_text(json.dumps({"name": "dv-methodology-kit", "version": "0.8.0"}), encoding="utf-8")
+            (dv / "scripts").mkdir(parents=True)
+            (dv / "scripts" / "dv_kit_plugin.py").write_text(
+                "import json, sys\n"
+                "cmd = sys.argv[1]\n"
+                "if cmd == 'doctor': print(json.dumps({'ok': True}))\n"
+                "elif cmd == 'opencode': print(json.dumps({'skills': ['skills'], 'instructions': ['rules/AGENTS.md']}))\n",
+                encoding="utf-8",
+            )
+
+            xv = root / "xverif"
+            (xv / "skills" / "xverif").mkdir(parents=True)
+            (xv / "skills" / "xverif" / "SKILL.md").write_text("---\nname: xverif\n---\n", encoding="utf-8")
+            (xv / "plugin.json").write_text(json.dumps({"name": "xverif", "version": "1.1.0"}), encoding="utf-8")
+            (xv / "scripts").mkdir(parents=True)
+            (xv / "scripts" / "xverif_plugin.py").write_text(
+                "import json, sys\n"
+                "cmd = sys.argv[1]\n"
+                "if cmd == 'doctor': print(json.dumps({'ok': True}))\n"
+                "elif cmd == 'opencode': print(json.dumps({'skills': ['skills'], 'mcp': {'servers': {'xverif': {'type': 'local', 'command': ['python3', 'serve']}}}}))\n",
+                encoding="utf-8",
+            )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(CHECK_UPSTREAMS),
+                    "--plugin-path",
+                    f"dv-methodology-kit={dv}",
+                    "--plugin-path",
+                    f"xverif={xv}",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertTrue(report["ok"])
+            self.assertTrue(report["opencode_combined_ok"])
+            self.assertTrue(report["agy_plugins_json_ok"])
+            self.assertEqual({p["name"]: p["version"] for p in report["plugins"]}, {"dv-methodology-kit": "0.8.0", "xverif": "1.1.0"})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,35 @@
+name: Upstream Plugin Health Check
+
+on:
+  schedule:
+    # Weekly Monday 02:00 UTC cross-repo check
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Check upstream plugins at latest default branch or pinned catalog ref"
+        required: false
+        default: "latest"
+        type: choice
+        options:
+          - latest
+          - pinned
+  pull_request:
+    paths:
+      - "catalog/plugins.json"
+      - "scripts/lightelligence_marketplace.py"
+      - "scripts/check_upstreams.py"
+      - ".github/workflows/upstream-health.yml"
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate marketplace manifests
+        run: python scripts/validate.py
+      - name: Check all upstream plugins and combined config generation
+        run: python scripts/check_upstreams.py --mode "${{ inputs.mode || 'latest' }}"

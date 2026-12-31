@@ -120,6 +120,27 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 - For licensed VCS/Verdi/FSDB/VDB queries via `xverif`, source your project EDA environment and export `XVERIF_MCP_BACKEND=lsf` and `XVERIF_LSF_SESSION_QUEUE=syn` before launching your agent host. See [xverif-plugin README](https://github.com/Lightelligence/xverif-plugin).
 - Avoid registering duplicate manual `xverif` MCP entries alongside the `xverif` plugin.
 
+## Tag Pinning & Upstream Health Checks
+
+By default, plugins track their default branch (`main`). For tape-out freezes or team-wide shared NFS deployments (`stable` vs `canary`), you can pin any plugin to a release tag in `catalog/plugins.json`:
+
+```bash
+# Pin to a verified release tag (updates catalog/plugins.json + regenerates client manifests)
+python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=v0.8.0
+
+# Sync respecting pinned refs (pass --latest to pull default branch, or --ref NAME=TAG to override)
+python3 scripts/lightelligence_marketplace.py sync --all
+python3 scripts/lightelligence_marketplace.py sync --all --latest
+
+# Unpin back to default branch
+python3 scripts/lightelligence_marketplace.py pin --unpin dv-methodology-kit
+
+# Run cross-repo health check (clones all upstreams, runs plugin doctors & verifies combined OpenCode/agy configs)
+python3 scripts/check_upstreams.py --mode latest
+```
+
+A scheduled GitHub Actions workflow (`.github/workflows/upstream-health.yml`) runs this cross-repo health check weekly and on demand (`workflow_dispatch`).
+
 ## Adding a New Plugin to the Marketplace
 
 1. Ensure the plugin repository ships valid client manifests:
@@ -145,9 +166,12 @@ dv-plugins/
 ├── .agents/plugins/marketplace.json     # Generated Codex native marketplace
 ├── .claude-plugin/marketplace.json      # Generated Claude Code native marketplace
 ├── scripts/
-│   ├── lightelligence_marketplace.py    # Unified CLI (list, sync, install, opencode, agy-plugins-json, generate, validate)
+│   ├── lightelligence_marketplace.py    # Unified CLI (list, sync, pin, install, opencode, agy-plugins-json, generate, validate)
+│   ├── check_upstreams.py               # Cross-repo upstream plugin doctor & combined config health check
 │   └── validate.py                      # CI validator checking schema & manifest parity
 ├── tests/
 │   └── test_marketplace.py              # Unit test suite
-└── .github/workflows/ci.yml             # Cross-platform (Linux + Windows) CI
+└── .github/workflows/
+    ├── ci.yml                           # Cross-platform (Linux + Windows) manifest & unit-test CI
+    └── upstream-health.yml              # Scheduled & manual cross-repo upstream health check CI
 ```
