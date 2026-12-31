@@ -115,6 +115,81 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
   --plugin-path xverif=/path/to/xverif
 ```
 
+## DV Lead Runbook (Team Deployment & Governance)
+
+This section summarizes the concrete responsibilities of the **DV Lead** (or Methodology Owner) to roll out and operate `dv-methodology-kit` + `xverif` across a chip verification team.
+
+### 1. One-Time Shared Environment Setup (RHEL / NFS Teams)
+
+1. **Keep synced plugin channels outside the `dv-plugins` Git checkout** so `dv-plugins` stays clean for `git pull`:
+   ```text
+   <SHARED_ROOT>/
+   ├── dv-plugins/         # Clean marketplace repo (for pull & CLI maintenance only)
+   ├── xverif/             # Optional shared xverif backend repo (used in `shared` mode)
+   ├── plugins-stable/     # Team default channel (recommended: pinned release tags)
+   └── plugins-canary/     # Optional preview channel (tracks upstream `main`)
+   ```
+2. **Sync plugins into the shared `stable` directory**:
+   ```bash
+   python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py sync --all \
+     --dir <SHARED_ROOT>/plugins-stable
+   ```
+3. **Initialize & verify using a team-accessible shared Python environment** (a shared venv, shared conda env, or shared symlink readable/executable by all team members — never a private personal home directory):
+   ```bash
+   # Run once if xverif uses its own plugin-managed venv instead of an existing shared backend
+   # python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py init
+
+   python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/dv_kit_plugin.py doctor
+   python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py doctor
+   ```
+   Confirm `dv_kit_plugin.py doctor` reports `"ok": true` and `xverif_plugin.py doctor` reports `"mcp_import": "ok"`, `"missing_native": []`, and team-accessible `python` / `home` paths.
+4. **Pre-generate shared client configs and validate permissions**:
+   ```bash
+   python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py opencode --all \
+     --plugin-path dv-methodology-kit=<SHARED_ROOT>/plugins-stable/dv-methodology-kit \
+     --plugin-path xverif=<SHARED_ROOT>/plugins-stable/xverif \
+     > <SHARED_ROOT>/plugins-stable/opencode.json
+
+   python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py agy-plugins-json --all \
+     --dir <SHARED_ROOT>/plugins-stable > <SHARED_ROOT>/plugins-stable/agy-plugins.json
+   ```
+   Ensure read/execute permissions (`chmod -R a+rX`) across `<SHARED_ROOT>/plugins-stable` (and shared `xverif` if used), then have a second engineer run both `doctor` commands to confirm zero personal-environment dependencies.
+
+### 2. Per-Chip Project Onboarding (Once per Project)
+
+1. **Create `.dv-kit/profile.json` in the chip repo root** from `dv-methodology-kit/templates/project_profile.example.json`, filling in project-specific `env_script`, LSF queue/resources, Bazel targets, Jira project key/components, and `wave_inspector` paths. Never commit chip-specific paths or secrets back into the public plugin repos.
+2. **Export shared runtime variables in the project environment script** (e.g., `env/digital_env.sh`):
+   ```bash
+   export XVERIF_MCP_BACKEND=lsf
+   export XVERIF_LSF_SESSION_QUEUE=syn
+   # If using a shared xverif backend checkout:
+   export XVERIF_HOME=<SHARED_ROOT>/xverif
+   # If using shared NFS OpenCode config:
+   export OPENCODE_CONFIG=<SHARED_ROOT>/plugins-stable/opencode.json
+   ```
+   For Antigravity CLI teams using shared NFS, commit or distribute `.agents/plugins.json` pointing to `<SHARED_ROOT>/plugins-stable`.
+3. **Clean up duplicated rules/MCP entries & run pre-flight check**:
+   - Keep project `AGENTS.md` / `CLAUDE.md` focused on project-specific architecture and rules; let the plugins supply generic DV/UVM/VCS/LSF guidance.
+   - Remove any manually registered duplicate `xverif` MCP server entries alongside the `xverif` plugin.
+   - Verify with:
+     ```bash
+     python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/check_eda_env.py \
+       --profile .dv-kit/profile.json --strict
+     ```
+
+### 3. Ongoing Execution Governance
+
+- **Freeze & protect baselines**: Review and freeze Testplans and Performance `plan.json` / Acceptance Criteria via Git PR; prevent engineers or agents from silently dropping mandatory scenarios or relaxing thresholds.
+- **Enforce independent review sessions**: Run `dv-review`, `dv-perf-review`, and blind `wave-inspector` audits in a fresh agent session separated from implementation context.
+- **Keep sign-off deterministic**: Treat any `SUSPECT_PASS` from log/regression/heartbeat/perf scripts as a blocker; rely on deterministic Python/CI gates rather than LLM self-attestation.
+- **Scope style checks properly**: Apply static DV coding-style rules strictly to in-house code, never vendor IP/VIP.
+
+### 4. Version Upgrades, Tape-Out Freezes & Rollbacks
+
+- **Monitor daily CI health**: `.github/workflows/upstream-health.yml` validates both upstream plugins daily at 04:00 UTC+8.
+- **Pin during tape-out freezes**: Run `python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=<TAG>`, review the automated `sync/plugin-releases` PR before merging, then re-sync `<SHARED_ROOT>/plugins-stable` and re-run both `doctor` checks.
+- **Fast rollback**: Re-pin to the previous verified release tag (or switch the `plugins-stable` checkout/symlink back) and re-sync.
+
 ## Runtime Notes for RHEL / LSF (`xverif` + `dv-methodology-kit`)
 
 - For licensed VCS/Verdi/FSDB/VDB queries via `xverif`, source your project EDA environment and export `XVERIF_MCP_BACKEND=lsf` and `XVERIF_LSF_SESSION_QUEUE=syn` before launching your agent host. See [xverif-plugin README](https://github.com/Lightelligence/xverif-plugin).

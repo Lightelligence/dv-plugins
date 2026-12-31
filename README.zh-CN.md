@@ -115,6 +115,81 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
   --plugin-path xverif=/path/to/xverif
 ```
 
+## DV Lead 落地与治理清单（团队使用指南）
+
+本节明确 **DV Lead**（或 Methodology Owner）在芯片验证团队推行与运维 `dv-methodology-kit` + `xverif` 插件时的具体职责与操作步骤。
+
+### 1. 团队共享环境一次性搭建（RHEL / NFS 内网推荐）
+
+1. **将同步目录放在 `dv-plugins` 仓库之外**，避免污染 `dv-plugins` 自身的 Git 工作区：
+   ```text
+   <SHARED_ROOT>/
+   ├── dv-plugins/         # 纯净 marketplace 仓库（仅用于 git pull 和执行管理脚本）
+   ├── xverif/             # 可选：团队共享 xverif 核心引擎目录（shared 模式复用）
+   ├── plugins-stable/     # 全员默认稳定通道（建议锁定 Release tag）
+   └── plugins-canary/     # 可选：Pilot / 工具组验证通道（跟踪 main 最新提交）
+   ```
+2. **同步插件到共享 `stable` 目录**：
+   ```bash
+   python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py sync --all \
+     --dir <SHARED_ROOT>/plugins-stable
+   ```
+3. **使用全团队可访问的公共 Python 环境完成初始化与体检**（共享 venv、共享 conda 环境或全员共用的公共 symlink，切勿使用仅个人可读的私有目录）：
+   ```bash
+   # 若未复用外部共享 xverif 引擎，首次需执行 init 初始化 venv
+   # python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py init
+
+   python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/dv_kit_plugin.py doctor
+   python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py doctor
+   ```
+   验收标准：`dv_kit_plugin.py doctor` 输出 `"ok": true`；`xverif_plugin.py doctor` 输出 `"mcp_import": "ok"`、`"missing_native": []`，且 `python` 与 `home` 均为全团队有读/执行权限的共享路径。
+4. **预生成共享客户端配置并做跨账号验收**：
+   ```bash
+   python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py opencode --all \
+     --plugin-path dv-methodology-kit=<SHARED_ROOT>/plugins-stable/dv-methodology-kit \
+     --plugin-path xverif=<SHARED_ROOT>/plugins-stable/xverif \
+     > <SHARED_ROOT>/plugins-stable/opencode.json
+
+   python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py agy-plugins-json --all \
+     --dir <SHARED_ROOT>/plugins-stable > <SHARED_ROOT>/plugins-stable/agy-plugins.json
+   ```
+   确认 `<SHARED_ROOT>/plugins-stable`（及共享 `xverif`）具备全员只读执行权限（`chmod -R a+rX`），并请另一位同事复跑两条 `doctor` 命令确认无个人环境依赖。
+
+### 2. 新芯片项目接入（每个项目执行一次）
+
+1. **在芯片项目根目录创建 `.dv-kit/profile.json`**：从 `dv-methodology-kit/templates/project_profile.example.json` 拷贝并填入本项目的 `env_script`、LSF 队列/资源配额、Bazel target 模板、Jira `project_key`/`components` 以及 `wave_inspector` 路径。严禁将项目路径或机密信息提交回公共插件仓。
+2. **在项目环境脚本（如 `env/digital_env.sh`）统一导出运行时变量**：
+   ```bash
+   export XVERIF_MCP_BACKEND=lsf
+   export XVERIF_LSF_SESSION_QUEUE=syn
+   # 若采用外部共享 xverif 引擎（shared 模式），显式固定路径：
+   export XVERIF_HOME=<SHARED_ROOT>/xverif
+   # 若采用共享 NFS OpenCode 配置：
+   export OPENCODE_CONFIG=<SHARED_ROOT>/plugins-stable/opencode.json
+   ```
+   使用 Antigravity CLI 的团队可将指向 `<SHARED_ROOT>/plugins-stable` 的 `.agents/plugins.json` 放入项目仓库或团队共享路径。
+3. **精简重复配置并执行零 License 环境体检**：
+   - 项目级 `AGENTS.md` / `CLAUDE.md` 只保留芯片架构与项目特有约定，移除已由插件覆盖的通用 UVM/VCS/LSF 规则；
+   - 提醒团队移除手工配置的同名裸 `xverif` MCP，避免与 `xverif` 插件重复拉起进程；
+   - 运行环境检查：
+     ```bash
+     python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/check_eda_env.py \
+       --profile .dv-kit/profile.json --strict
+     ```
+
+### 3. 项目执行期日常治理（持续）
+
+- **冻结基准与权限隔离**：通过 Git PR 审核并冻结 Testplan 与 Performance `plan.json` / 验收标准，禁止工程师或 Agent 私自删减 Mandatory Scenario 或下调性能/覆盖率阈值。
+- **强制独立会话 Review**：关键模块的 `dv-review`、`dv-perf-review` 与 `wave-inspector` 波形盲审必须另开干净的 Agent 会话，与开发上下文隔离。
+- **坚持确定性门禁**：日志、回归、心跳与性能脚本报出的任何 `SUSPECT_PASS` 一律按阻断项处理，最终 Sign-off 必须由确定性脚本/CI Gate 裁决，不得由 LLM 主观放行。
+- **明确静态规范边界**：代码风格与宏规范检查仅作用于 **in-house 代码**，不对 vendor IP/VIP 强行报错。
+
+### 4. 版本升级、Tape-out 冻结与回滚
+
+- **关注每日健康巡检**：`.github/workflows/upstream-health.yml` 每日 04:00 UTC+8 自动拉取两个上游插件并运行 `doctor` 校验。
+- **Tape-out 冻结期锁定版本**：执行 `python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=<TAG>`；上游发新版本后先审阅自动创建的 `sync/plugin-releases` PR，合并后再同步刷新 `<SHARED_ROOT>/plugins-stable` 并重跑 `doctor`。
+- **分钟级回滚**：如新版触发异常，切回上一稳定 tag 重新 `sync`（或切换 `plugins-stable` 软链）即可全员恢复。
+
 ## RHEL / LSF 运行提示
 
 - 使用 `xverif` 进行需要 EDA license 的 FSDB/VDB 查询前，请先 source 项目环境（如 `env/digital_env.sh`）并导出 `XVERIF_MCP_BACKEND=lsf` 与 `XVERIF_LSF_SESSION_QUEUE=syn`。
