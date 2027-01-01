@@ -17,6 +17,7 @@ Lightelligence 统一 Agent 插件市场，将 `dv-methodology-kit` 与 `xverif`
 | :--- | :--- | :--- | :--- |
 | **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 个跨项目通用 DV/性能/EDA 基础设施 Skill、确定性零 license VCS/RAL/GLS/复位/覆盖率/Diff 分析脚本、Checklist、模板与通用 RHEL/LSF 规则 |
 | **xverif** | `xverif@lightelligence` | [Lightelligence/xverif-plugin](https://github.com/Lightelligence/xverif-plugin) | 5 个验证调试 Skill（`xverif`、`x-npi`、`xsimdebug`、`xverif-admin`、`xwiki`）+ 统一 stdio MCP 服务（FSDB 波形、覆盖率、位运算、日志与 SVA） |
+| **RTL / SoC Design Kit** | `claude-kit@lightelligence` | [Lightelligence/claude_kit](https://github.com/Lightelligence/claude_kit) | 16 个 RTL/CRG/寄存器/地址映射/SoC 集成/PD Skill、14 个协议知识包、Verilog 编码规则与轻量默认 `soc-lsp` MCP（`silicon-crew` 生成器按需启用） |
 
 ## 四端快速安装
 
@@ -26,6 +27,8 @@ Lightelligence 统一 Agent 插件市场，将 `dv-methodology-kit` 与 `xverif`
 codex plugin marketplace add Lightelligence/dv-plugins
 codex plugin add dv-methodology-kit@lightelligence
 codex plugin add xverif@lightelligence
+# RTL/SoC 设计集成（或需要 soc-lsp / 协议知识包时）按需安装：
+codex plugin add claude-kit@lightelligence
 codex plugin list --marketplace lightelligence
 ```
 
@@ -45,6 +48,8 @@ codex plugin list --marketplace lightelligence
 claude plugin marketplace add Lightelligence/dv-plugins
 claude plugin install dv-methodology-kit@lightelligence
 claude plugin install xverif@lightelligence
+# RTL/SoC 设计集成（或需要 soc-lsp / 协议知识包时）按需安装：
+claude plugin install claude-kit@lightelligence
 ```
 
 ### 3. Antigravity CLI (`agy`)
@@ -56,6 +61,7 @@ claude plugin install xverif@lightelligence
 ```bash
 agy plugin install https://github.com/Lightelligence/dv-methodology-kit
 agy plugin install https://github.com/Lightelligence/xverif-plugin
+agy plugin install https://github.com/Lightelligence/claude_kit
 agy plugin list
 ```
 

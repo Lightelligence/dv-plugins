@@ -33,6 +33,19 @@
       },
       "category": "development",
       "homepage": "https://github.com/Lightelligence/xverif-plugin"
+    },
+    {
+      "name": "claude-kit",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/Lightelligence/claude_kit.git"
+      },
+      "description": "Clean RTL/SoC design & integration plugin: 16 RTL/CRG/register/memmap/integration/PD skills, 14 protocol/VIP packs, Verilog coding rules, and lightweight soc-lsp MCP (with on-demand silicon-crew generators).",
+      "author": {
+        "name": "Lightelligence"
+      },
+      "category": "development",
+      "homepage": "https://github.com/Lightelligence/claude_kit"
     }
   ]
 }

@@ -65,6 +65,7 @@ def _check_single_plugin(plugin: dict[str, Any], checkout: Path) -> dict[str, An
     # 2. Verify skills exist
     skills = sorted(p.parent.name for p in (checkout / "skills").glob("*/SKILL.md"))
     info["skill_count"] = len(skills)
+    info["skills"] = skills
     if not skills:
         errors.append("no skills found under skills/*/SKILL.md")
 
@@ -133,6 +134,16 @@ def run_health_check(
             plugin_reports.append(rep)
             if not rep["ok"]:
                 overall_errors.extend(f"{plugin['name']}: {e}" for e in rep["errors"])
+
+        # Cross-plugin skill collision check (enforce zero overlap across marketplace)
+        seen_skills: dict[str, str] = {}
+        for rep in plugin_reports:
+            for sk in rep.get("skills", []):
+                prev = seen_skills.get(sk)
+                if prev is not None and prev != rep["name"]:
+                    overall_errors.append(f"skill collision '{sk}' declared by both {prev} and {rep['name']}")
+                else:
+                    seen_skills[sk] = rep["name"]
 
         # End-to-end combined OpenCode v2 & Antigravity plugins.json generation
         opencode_ok = False
