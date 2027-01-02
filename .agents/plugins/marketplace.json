@@ -5,16 +5,16 @@
   },
   "plugins": [
     {
-      "name": "dv-methodology-kit",
-      "displayName": "ASIC DV Flow (dv-methodology-kit)",
+      "name": "dv-kit",
+      "displayName": "ASIC DV Kit (dv-kit)",
       "description": "Standalone project-agnostic ASIC DV workflow plugin: 6 core lifecycle skills, 4 performance verification skills, 5 DV specialists, 4 EDA/Bazel/LSP/Jira infra skills, checklists, templates, and deterministic analyzers.",
       "author": {
         "name": "Lightelligence"
       },
-      "homepage": "https://github.com/Lightelligence/dv-methodology-kit",
+      "homepage": "https://github.com/Lightelligence/dv-kit",
       "source": {
         "source": "url",
-        "url": "https://github.com/Lightelligence/dv-methodology-kit.git"
+        "url": "https://github.com/Lightelligence/dv-kit.git"
       },
       "policy": {
         "installation": "AVAILABLE",
@@ -41,16 +41,16 @@
       "category": "Developer Tools"
     },
     {
-      "name": "claude-kit",
-      "displayName": "RTL / SoC Design Kit (claude-kit)",
+      "name": "rtl-kit",
+      "displayName": "RTL / SoC Kit (rtl-kit)",
       "description": "Clean RTL/SoC design & integration plugin: 16 RTL/CRG/register/memmap/integration/PD skills, 14 protocol/VIP packs, Verilog coding rules, and lightweight soc-lsp MCP (with on-demand silicon-crew generators).",
       "author": {
         "name": "Lightelligence"
       },
-      "homepage": "https://github.com/Lightelligence/claude_kit",
+      "homepage": "https://github.com/Lightelligence/rtl-kit",
       "source": {
         "source": "url",
-        "url": "https://github.com/Lightelligence/claude_kit.git"
+        "url": "https://github.com/Lightelligence/rtl-kit.git"
       },
       "policy": {
         "installation": "AVAILABLE",

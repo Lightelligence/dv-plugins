@@ -15,9 +15,9 @@ Each plugin stays in its own independent Git repository and is referenced cleanl
 
 | Plugin | Marketplace ID | Repository | Capabilities |
 | :--- | :--- | :--- | :--- |
-| **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 project-agnostic DV/perf/infra skills, deterministic zero-license VCS/RAL/GLS/reset/coverage/diff analyzers, checklists, templates & generic RHEL/LSF guardrails |
+| **ASIC DV Flow** | `dv-kit@lightelligence` | [Lightelligence/dv-kit](https://github.com/Lightelligence/dv-kit) | 19 project-agnostic DV/perf/infra skills, deterministic zero-license VCS/RAL/GLS/reset/coverage/diff analyzers, checklists, templates & generic RHEL/LSF guardrails |
 | **xverif** | `xverif@lightelligence` | [Lightelligence/xverif-plugin](https://github.com/Lightelligence/xverif-plugin) | 5 verification skills (`xverif`, `x-npi`, `xsimdebug`, `xverif-admin`, `xwiki`) + unified stdio MCP server for FSDB waveform debug, coverage, bit calculations, logs, and SVA |
-| **RTL / SoC Design Kit** | `claude-kit@lightelligence` | [Lightelligence/claude_kit](https://github.com/Lightelligence/claude_kit) | 16 RTL/CRG/register/memmap/integration/PD skills, 14 protocol/VIP packs, Verilog coding rules & lightweight default `soc-lsp` MCP (opt-in `silicon-crew` generators) |
+| **RTL / SoC Design Kit** | `rtl-kit@lightelligence` | [Lightelligence/rtl-kit](https://github.com/Lightelligence/rtl-kit) | 16 RTL/CRG/register/memmap/integration/PD skills, 14 protocol/VIP packs, Verilog coding rules & lightweight default `soc-lsp` MCP (opt-in `silicon-crew` generators) |
 
 ## Quick Install by Client
 
@@ -25,10 +25,10 @@ Each plugin stays in its own independent Git repository and is referenced cleanl
 
 ```bash
 codex plugin marketplace add Lightelligence/dv-plugins
-codex plugin add dv-methodology-kit@lightelligence
+codex plugin add dv-kit@lightelligence
 codex plugin add xverif@lightelligence
 # Optional for RTL/SoC design & integration (or soc-lsp + protocol packs):
-codex plugin add claude-kit@lightelligence
+codex plugin add rtl-kit@lightelligence
 codex plugin list --marketplace lightelligence
 ```
 
@@ -38,7 +38,7 @@ Run in a trusted Claude Code session:
 
 ```text
 /plugin marketplace add Lightelligence/dv-plugins
-/plugin install dv-methodology-kit@lightelligence
+/plugin install dv-kit@lightelligence
 /plugin install xverif@lightelligence
 ```
 
@@ -46,10 +46,10 @@ Or via CLI:
 
 ```bash
 claude plugin marketplace add Lightelligence/dv-plugins
-claude plugin install dv-methodology-kit@lightelligence
+claude plugin install dv-kit@lightelligence
 claude plugin install xverif@lightelligence
 # Optional for RTL/SoC design & integration (or soc-lsp + protocol packs):
-claude plugin install claude-kit@lightelligence
+claude plugin install rtl-kit@lightelligence
 ```
 
 ### Antigravity CLI (`agy`)
@@ -59,9 +59,9 @@ claude plugin install claude-kit@lightelligence
 **Option A — Direct install from GitHub (recommended, no clone required):**
 
 ```bash
-agy plugin install https://github.com/Lightelligence/dv-methodology-kit
+agy plugin install https://github.com/Lightelligence/dv-kit
 agy plugin install https://github.com/Lightelligence/xverif-plugin
-agy plugin install https://github.com/Lightelligence/claude_kit
+agy plugin install https://github.com/Lightelligence/rtl-kit
 agy plugin list
 ```
 
@@ -81,7 +81,7 @@ agy plugin import claude
 **Option D — Interactive TUI (`/plugin`) or shared NFS `.agents/plugins.json`:**
 
 ```text
-/plugin install /path/to/dv-methodology-kit
+/plugin install /path/to/dv-kit
 /plugin install /path/to/xverif
 /plugin list
 ```
@@ -95,7 +95,7 @@ python3 dv-plugins/scripts/lightelligence_marketplace.py agy-plugins-json --all 
 
 ### OpenCode v2
 
-Clone/update the cataloged plugins into a stable directory (default: `${XDG_DATA_HOME:-$HOME/.local/share}/lightelligence-plugins`) and emit a combined OpenCode v2 config containing both `dv-methodology-kit` (`skills` + `instructions`) and `xverif` (`skills` + `mcp.servers.xverif`):
+Clone/update the cataloged plugins into a stable directory (default: `${XDG_DATA_HOME:-$HOME/.local/share}/lightelligence-plugins`) and emit a combined OpenCode v2 config containing both `dv-kit` (`skills` + `instructions`) and `xverif` (`skills` + `mcp.servers.xverif`):
 
 ```bash
 python3 scripts/lightelligence_marketplace.py sync --all
@@ -117,13 +117,13 @@ If you already maintain local checkouts (e.g. on `/nfs/tools/`), pass explicit o
 
 ```bash
 python3 scripts/lightelligence_marketplace.py opencode --all \
-  --plugin-path dv-methodology-kit=/path/to/dv-methodology-kit \
+  --plugin-path dv-kit=/path/to/dv-kit \
   --plugin-path xverif=/path/to/xverif
 ```
 
 ## DV Lead Runbook (Team Deployment & Governance)
 
-This section summarizes the concrete responsibilities of the **DV Lead** (or Methodology Owner) to roll out and operate `dv-methodology-kit` + `xverif` across a chip verification team.
+This section summarizes the concrete responsibilities of the **DV Lead** (or Methodology Owner) to roll out and operate `dv-kit` + `xverif` across a chip verification team.
 
 ### 1. One-Time Shared Environment Setup (RHEL / NFS Teams)
 
@@ -145,14 +145,14 @@ This section summarizes the concrete responsibilities of the **DV Lead** (or Met
    # Run once if xverif uses its own plugin-managed venv instead of an existing shared backend
    # python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py init
 
-   python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/dv_kit_plugin.py doctor
+   python3 <SHARED_ROOT>/plugins-stable/dv-kit/scripts/dv_kit_plugin.py doctor
    python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py doctor
    ```
    Confirm `dv_kit_plugin.py doctor` reports `"ok": true` and `xverif_plugin.py doctor` reports `"mcp_import": "ok"`, `"missing_native": []`, and team-accessible `python` / `home` paths.
 4. **Pre-generate shared client configs and validate permissions**:
    ```bash
    python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py opencode --all \
-     --plugin-path dv-methodology-kit=<SHARED_ROOT>/plugins-stable/dv-methodology-kit \
+     --plugin-path dv-kit=<SHARED_ROOT>/plugins-stable/dv-kit \
      --plugin-path xverif=<SHARED_ROOT>/plugins-stable/xverif \
      > <SHARED_ROOT>/plugins-stable/opencode.json
 
@@ -163,7 +163,7 @@ This section summarizes the concrete responsibilities of the **DV Lead** (or Met
 
 ### 2. Per-Chip Project Onboarding (Once per Project)
 
-1. **Create `.dv-kit/profile.json` in the chip repo root** from `dv-methodology-kit/templates/project_profile.example.json`, filling in project-specific `env_script`, LSF queue/resources, Bazel targets, Jira project key/components, and `wave_inspector` paths. Never commit chip-specific paths or secrets back into the public plugin repos.
+1. **Create `.dv-kit/profile.json` in the chip repo root** from `dv-kit/templates/project_profile.example.json`, filling in project-specific `env_script`, LSF queue/resources, Bazel targets, Jira project key/components, and `wave_inspector` paths. Never commit chip-specific paths or secrets back into the public plugin repos.
 2. **Export shared runtime variables in the project environment script** (e.g., `env/digital_env.sh`):
    ```bash
    export XVERIF_MCP_BACKEND=lsf
@@ -179,7 +179,7 @@ This section summarizes the concrete responsibilities of the **DV Lead** (or Met
    - Remove any manually registered duplicate `xverif` MCP server entries alongside the `xverif` plugin.
    - Verify with:
      ```bash
-     python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/check_eda_env.py \
+     python3 <SHARED_ROOT>/plugins-stable/dv-kit/scripts/check_eda_env.py \
        --profile .dv-kit/profile.json --strict
      ```
 
@@ -193,10 +193,10 @@ This section summarizes the concrete responsibilities of the **DV Lead** (or Met
 ### 4. Version Upgrades, Tape-Out Freezes & Rollbacks
 
 - **Monitor daily CI health**: `.github/workflows/upstream-health.yml` validates both upstream plugins daily at 04:00 UTC+8.
-- **Pin during tape-out freezes**: Run `python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=<TAG>`, review the automated `sync/plugin-releases` PR before merging, then re-sync `<SHARED_ROOT>/plugins-stable` and re-run both `doctor` checks.
+- **Pin during tape-out freezes**: Run `python3 scripts/lightelligence_marketplace.py pin dv-kit=<TAG>`, review the automated `sync/plugin-releases` PR before merging, then re-sync `<SHARED_ROOT>/plugins-stable` and re-run both `doctor` checks.
 - **Fast rollback**: Re-pin to the previous verified release tag (or switch the `plugins-stable` checkout/symlink back) and re-sync.
 
-## Runtime Notes for RHEL / LSF (`xverif` + `dv-methodology-kit`)
+## Runtime Notes for RHEL / LSF (`xverif` + `dv-kit`)
 
 - For licensed VCS/Verdi/FSDB/VDB queries via `xverif`, source your project EDA environment and export `XVERIF_MCP_BACKEND=lsf` and `XVERIF_LSF_SESSION_QUEUE=syn` before launching your agent host. See [xverif-plugin README](https://github.com/Lightelligence/xverif-plugin).
 - Avoid registering duplicate manual `xverif` MCP entries alongside the `xverif` plugin.
@@ -207,14 +207,14 @@ By default, plugins track their default branch (`main`). For tape-out freezes or
 
 ```bash
 # Pin to a verified release tag (updates catalog/plugins.json + regenerates client manifests)
-python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=v0.8.0
+python3 scripts/lightelligence_marketplace.py pin dv-kit=v0.8.0
 
 # Sync respecting pinned refs (pass --latest to pull default branch, or --ref NAME=TAG to override)
 python3 scripts/lightelligence_marketplace.py sync --all
 python3 scripts/lightelligence_marketplace.py sync --all --latest
 
 # Unpin back to default branch
-python3 scripts/lightelligence_marketplace.py pin --unpin dv-methodology-kit
+python3 scripts/lightelligence_marketplace.py pin --unpin dv-kit
 
 # Run cross-repo health check (clones all upstreams, runs plugin doctors & verifies combined OpenCode/agy configs)
 python3 scripts/check_upstreams.py --mode latest

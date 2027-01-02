@@ -31,9 +31,9 @@ class TestMarketplaceCatalog(unittest.TestCase):
         self.assertEqual(claude["owner"]["name"], "Lightelligence")
 
         expected_urls = {
-            "dv-methodology-kit": "https://github.com/Lightelligence/dv-methodology-kit.git",
+            "dv-kit": "https://github.com/Lightelligence/dv-kit.git",
             "xverif": "https://github.com/Lightelligence/xverif-plugin.git",
-            "claude-kit": "https://github.com/Lightelligence/claude_kit.git",
+            "rtl-kit": "https://github.com/Lightelligence/rtl-kit.git",
         }
         for manifest in (codex, claude):
             by_name = {p["name"]: p for p in manifest["plugins"]}
@@ -45,39 +45,39 @@ class TestMarketplaceCatalog(unittest.TestCase):
         out = subprocess.check_output([sys.executable, str(CLI), "list", "--json"], text=True)
         data = json.loads(out)
         self.assertEqual(data["marketplace"], "lightelligence")
-        self.assertEqual([p["name"] for p in data["plugins"]], ["dv-methodology-kit", "xverif", "claude-kit"])
+        self.assertEqual([p["name"] for p in data["plugins"]], ["dv-kit", "xverif", "rtl-kit"])
 
     def test_install_dry_run_for_agy_codex_and_claude(self) -> None:
         agy_out = subprocess.check_output(
             [sys.executable, str(CLI), "install", "--client", "agy", "--all", "--dry-run"],
             text=True,
         )
-        self.assertIn("agy plugin install https://github.com/Lightelligence/dv-methodology-kit", agy_out)
+        self.assertIn("agy plugin install https://github.com/Lightelligence/dv-kit", agy_out)
         self.assertIn("agy plugin install https://github.com/Lightelligence/xverif-plugin", agy_out)
-        self.assertIn("agy plugin install https://github.com/Lightelligence/claude_kit", agy_out)
+        self.assertIn("agy plugin install https://github.com/Lightelligence/rtl-kit", agy_out)
 
         codex_out = subprocess.check_output(
             [sys.executable, str(CLI), "install", "--client", "codex", "--all", "--dry-run"],
             text=True,
         )
         self.assertIn("codex plugin marketplace add Lightelligence/dv-plugins", codex_out)
-        self.assertIn("codex plugin add dv-methodology-kit@lightelligence", codex_out)
+        self.assertIn("codex plugin add dv-kit@lightelligence", codex_out)
         self.assertIn("codex plugin add xverif@lightelligence", codex_out)
-        self.assertIn("codex plugin add claude-kit@lightelligence", codex_out)
+        self.assertIn("codex plugin add rtl-kit@lightelligence", codex_out)
 
         claude_out = subprocess.check_output(
             [sys.executable, str(CLI), "install", "--client", "claude", "--all", "--dry-run"],
             text=True,
         )
         self.assertIn("claude plugin marketplace add Lightelligence/dv-plugins", claude_out)
-        self.assertIn("claude plugin install dv-methodology-kit@lightelligence", claude_out)
+        self.assertIn("claude plugin install dv-kit@lightelligence", claude_out)
         self.assertIn("claude plugin install xverif@lightelligence", claude_out)
-        self.assertIn("claude plugin install claude-kit@lightelligence", claude_out)
+        self.assertIn("claude plugin install rtl-kit@lightelligence", claude_out)
 
 
 class TestOpenCodeAndAgyGenerators(unittest.TestCase):
     def _make_mock_checkouts(self, base: Path) -> tuple[Path, Path]:
-        dv = base / "dv-methodology-kit"
+        dv = base / "dv-kit"
         (dv / "skills" / "dv-review").mkdir(parents=True)
         (dv / "rules").mkdir(parents=True)
         (dv / "rules" / "AGENTS.md").write_text("# DV rules\n", encoding="utf-8")
@@ -109,7 +109,7 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
             "}))\n",
             encoding="utf-8",
         )
-        ck = base / "claude-kit"
+        ck = base / "rtl-kit"
         (ck / "skills" / "rtl-design").mkdir(parents=True)
         (ck / "rules").mkdir(parents=True)
         (ck / "rules" / "RTL_SOC.md").write_text("# RTL/SoC rules\n", encoding="utf-8")
@@ -194,7 +194,7 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
     def test_opencode_fallback_works_without_dv_kit_helper_script(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            dv = root / "dv-methodology-kit"
+            dv = root / "dv-kit"
             (dv / "skills").mkdir(parents=True)
             (dv / "rules").mkdir(parents=True)
             (dv / "rules" / "AGENTS.md").write_text("# rules\n", encoding="utf-8")
@@ -203,9 +203,9 @@ class TestOpenCodeAndAgyGenerators(unittest.TestCase):
                     sys.executable,
                     str(CLI),
                     "opencode",
-                    "dv-methodology-kit",
+                    "dv-kit",
                     "--plugin-path",
-                    f"dv-methodology-kit={dv}",
+                    f"dv-kit={dv}",
                 ],
                 text=True,
             )
@@ -246,26 +246,26 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
             shutil.copytree(REPO_ROOT / "catalog", fake_repo / "catalog")
             lm.write_generated_manifests(fake_repo)
 
-            # Pin dv-methodology-kit to v0.8.0
-            cat = lm.pin_catalog_refs({"dv-methodology-kit": "v0.8.0"}, repo_root=fake_repo)
+            # Pin dv-kit to v0.8.0
+            cat = lm.pin_catalog_refs({"dv-kit": "v0.8.0"}, repo_root=fake_repo)
             self.assertEqual(lm.validate_repo(fake_repo), [])
             codex = json.loads((fake_repo / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
             claude = json.loads((fake_repo / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
             for m in (codex, claude):
                 by_name = {p["name"]: p for p in m["plugins"]}
-                self.assertEqual(by_name["dv-methodology-kit"]["source"].get("ref"), "v0.8.0")
+                self.assertEqual(by_name["dv-kit"]["source"].get("ref"), "v0.8.0")
                 self.assertNotIn("ref", by_name["xverif"]["source"])
 
             # sync_plugins dry-run respects pinned ref, --latest overrides to default branch, --ref overrides per plugin
             sync_root = Path(td) / "sync"
             pinned_res = lm.sync_plugins(cat["plugins"], sync_root, dry_run=True, latest=False)
-            dv_pinned = next(r for r in pinned_res if r["plugin"] == "dv-methodology-kit")
+            dv_pinned = next(r for r in pinned_res if r["plugin"] == "dv-kit")
             self.assertEqual(dv_pinned["ref"], "v0.8.0")
             self.assertIn("--branch", dv_pinned["command"])
             self.assertIn("v0.8.0", dv_pinned["command"])
 
             latest_res = lm.sync_plugins(cat["plugins"], sync_root, dry_run=True, latest=True)
-            dv_latest = next(r for r in latest_res if r["plugin"] == "dv-methodology-kit")
+            dv_latest = next(r for r in latest_res if r["plugin"] == "dv-kit")
             self.assertEqual(dv_latest["ref"], "HEAD")
             self.assertNotIn("--branch", dv_latest["command"])
 
@@ -277,20 +277,20 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
             self.assertIn("v1.1.0", xv_ov["command"])
 
             # Unpin removes ref cleanly
-            lm.pin_catalog_refs({}, unpins=["dv-methodology-kit"], repo_root=fake_repo)
+            lm.pin_catalog_refs({}, unpins=["dv-kit"], repo_root=fake_repo)
             self.assertEqual(lm.validate_repo(fake_repo), [])
             codex2 = json.loads((fake_repo / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
-            self.assertNotIn("ref", next(p for p in codex2["plugins"] if p["name"] == "dv-methodology-kit")["source"])
+            self.assertNotIn("ref", next(p for p in codex2["plugins"] if p["name"] == "dv-kit")["source"])
 
     def test_check_upstreams_offline_with_mock_checkouts(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            dv = root / "dv-methodology-kit"
+            dv = root / "dv-kit"
             (dv / "skills" / "dv-dev").mkdir(parents=True)
             (dv / "skills" / "dv-dev" / "SKILL.md").write_text("---\nname: dv-dev\n---\n", encoding="utf-8")
             (dv / "rules").mkdir(parents=True)
             (dv / "rules" / "AGENTS.md").write_text("# rules\n", encoding="utf-8")
-            (dv / "plugin.json").write_text(json.dumps({"name": "dv-methodology-kit", "version": "0.8.0"}), encoding="utf-8")
+            (dv / "plugin.json").write_text(json.dumps({"name": "dv-kit", "version": "0.8.0"}), encoding="utf-8")
             (dv / "scripts").mkdir(parents=True)
             (dv / "scripts" / "dv_kit_plugin.py").write_text(
                 "import json, sys\n"
@@ -313,12 +313,12 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            ck = root / "claude-kit"
+            ck = root / "rtl-kit"
             (ck / "skills" / "rtl-design").mkdir(parents=True)
             (ck / "skills" / "rtl-design" / "SKILL.md").write_text("---\nname: rtl-design\n---\n", encoding="utf-8")
             (ck / "rules").mkdir(parents=True)
             (ck / "rules" / "RTL_SOC.md").write_text("# RTL rules\n", encoding="utf-8")
-            (ck / "plugin.json").write_text(json.dumps({"name": "claude-kit", "version": "0.4.0"}), encoding="utf-8")
+            (ck / "plugin.json").write_text(json.dumps({"name": "rtl-kit", "version": "0.4.0"}), encoding="utf-8")
             (ck / "scripts").mkdir(parents=True)
             (ck / "scripts" / "claude_kit_plugin.py").write_text(
                 "import json, sys\n"
@@ -333,11 +333,11 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
                     sys.executable,
                     str(CHECK_UPSTREAMS),
                     "--plugin-path",
-                    f"dv-methodology-kit={dv}",
+                    f"dv-kit={dv}",
                     "--plugin-path",
                     f"xverif={xv}",
                     "--plugin-path",
-                    f"claude-kit={ck}",
+                    f"rtl-kit={ck}",
                 ],
                 capture_output=True,
                 text=True,
@@ -350,7 +350,7 @@ class TestTagPinningAndUpstreamHealth(unittest.TestCase):
             self.assertTrue(report["agy_plugins_json_ok"])
             self.assertEqual(
                 {p["name"]: p["version"] for p in report["plugins"]},
-                {"dv-methodology-kit": "0.8.0", "xverif": "1.1.0", "claude-kit": "0.4.0"},
+                {"dv-kit": "0.8.0", "xverif": "1.1.0", "rtl-kit": "0.4.0"},
             )
 
     def test_probe_upstreams_semver_tag_selection(self) -> None:

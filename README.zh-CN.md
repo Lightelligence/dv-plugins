@@ -2,7 +2,7 @@
 
 [English README](README.md)
 
-Lightelligence 统一 Agent 插件市场，将 `dv-methodology-kit` 与 `xverif` 纳入同一目录索引，兼容以下四个客户端：
+Lightelligence 统一 Agent 插件市场，将 `dv-kit` 与 `xverif` 纳入同一目录索引，兼容以下四个客户端：
 
 - **Codex**（原生读取 `.agents/plugins/marketplace.json`）
 - **Claude Code**（原生读取 `.claude-plugin/marketplace.json`）
@@ -15,9 +15,9 @@ Lightelligence 统一 Agent 插件市场，将 `dv-methodology-kit` 与 `xverif`
 
 | 插件 | Marketplace ID | 仓库 | 核心能力 |
 | :--- | :--- | :--- | :--- |
-| **ASIC DV Flow** | `dv-methodology-kit@lightelligence` | [Lightelligence/dv-methodology-kit](https://github.com/Lightelligence/dv-methodology-kit) | 19 个跨项目通用 DV/性能/EDA 基础设施 Skill、确定性零 license VCS/RAL/GLS/复位/覆盖率/Diff 分析脚本、Checklist、模板与通用 RHEL/LSF 规则 |
+| **ASIC DV Flow** | `dv-kit@lightelligence` | [Lightelligence/dv-kit](https://github.com/Lightelligence/dv-kit) | 19 个跨项目通用 DV/性能/EDA 基础设施 Skill、确定性零 license VCS/RAL/GLS/复位/覆盖率/Diff 分析脚本、Checklist、模板与通用 RHEL/LSF 规则 |
 | **xverif** | `xverif@lightelligence` | [Lightelligence/xverif-plugin](https://github.com/Lightelligence/xverif-plugin) | 5 个验证调试 Skill（`xverif`、`x-npi`、`xsimdebug`、`xverif-admin`、`xwiki`）+ 统一 stdio MCP 服务（FSDB 波形、覆盖率、位运算、日志与 SVA） |
-| **RTL / SoC Design Kit** | `claude-kit@lightelligence` | [Lightelligence/claude_kit](https://github.com/Lightelligence/claude_kit) | 16 个 RTL/CRG/寄存器/地址映射/SoC 集成/PD Skill、14 个协议知识包、Verilog 编码规则与轻量默认 `soc-lsp` MCP（`silicon-crew` 生成器按需启用） |
+| **RTL / SoC Design Kit** | `rtl-kit@lightelligence` | [Lightelligence/rtl-kit](https://github.com/Lightelligence/rtl-kit) | 16 个 RTL/CRG/寄存器/地址映射/SoC 集成/PD Skill、14 个协议知识包、Verilog 编码规则与轻量默认 `soc-lsp` MCP（`silicon-crew` 生成器按需启用） |
 
 ## 四端快速安装
 
@@ -25,10 +25,10 @@ Lightelligence 统一 Agent 插件市场，将 `dv-methodology-kit` 与 `xverif`
 
 ```bash
 codex plugin marketplace add Lightelligence/dv-plugins
-codex plugin add dv-methodology-kit@lightelligence
+codex plugin add dv-kit@lightelligence
 codex plugin add xverif@lightelligence
 # RTL/SoC 设计集成（或需要 soc-lsp / 协议知识包时）按需安装：
-codex plugin add claude-kit@lightelligence
+codex plugin add rtl-kit@lightelligence
 codex plugin list --marketplace lightelligence
 ```
 
@@ -38,7 +38,7 @@ codex plugin list --marketplace lightelligence
 
 ```text
 /plugin marketplace add Lightelligence/dv-plugins
-/plugin install dv-methodology-kit@lightelligence
+/plugin install dv-kit@lightelligence
 /plugin install xverif@lightelligence
 ```
 
@@ -46,10 +46,10 @@ codex plugin list --marketplace lightelligence
 
 ```bash
 claude plugin marketplace add Lightelligence/dv-plugins
-claude plugin install dv-methodology-kit@lightelligence
+claude plugin install dv-kit@lightelligence
 claude plugin install xverif@lightelligence
 # RTL/SoC 设计集成（或需要 soc-lsp / 协议知识包时）按需安装：
-claude plugin install claude-kit@lightelligence
+claude plugin install rtl-kit@lightelligence
 ```
 
 ### 3. Antigravity CLI (`agy`)
@@ -59,9 +59,9 @@ claude plugin install claude-kit@lightelligence
 **方式 A — 直接通过 GitHub URL 安装（推荐，无需克隆本仓库）：**
 
 ```bash
-agy plugin install https://github.com/Lightelligence/dv-methodology-kit
+agy plugin install https://github.com/Lightelligence/dv-kit
 agy plugin install https://github.com/Lightelligence/xverif-plugin
-agy plugin install https://github.com/Lightelligence/claude_kit
+agy plugin install https://github.com/Lightelligence/rtl-kit
 agy plugin list
 ```
 
@@ -81,7 +81,7 @@ agy plugin import claude
 **方式 D — 交互式 TUI（`/plugin`）或共享 NFS `.agents/plugins.json`：**
 
 ```text
-/plugin install /path/to/dv-methodology-kit
+/plugin install /path/to/dv-kit
 /plugin install /path/to/xverif
 /plugin list
 ```
@@ -95,7 +95,7 @@ python3 dv-plugins/scripts/lightelligence_marketplace.py agy-plugins-json --all 
 
 ### 4. OpenCode v2
 
-将插件仓库同步到本地稳定目录（默认 `${XDG_DATA_HOME:-$HOME/.local/share}/lightelligence-plugins`），并生成同时包含 `dv-methodology-kit`（`skills` + `instructions`）与 `xverif`（`skills` + `mcp.servers.xverif`）的 OpenCode v2 配置：
+将插件仓库同步到本地稳定目录（默认 `${XDG_DATA_HOME:-$HOME/.local/share}/lightelligence-plugins`），并生成同时包含 `dv-kit`（`skills` + `instructions`）与 `xverif`（`skills` + `mcp.servers.xverif`）的 OpenCode v2 配置：
 
 ```bash
 python3 scripts/lightelligence_marketplace.py sync --all
@@ -117,13 +117,13 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 
 ```bash
 python3 scripts/lightelligence_marketplace.py opencode --all \
-  --plugin-path dv-methodology-kit=/path/to/dv-methodology-kit \
+  --plugin-path dv-kit=/path/to/dv-kit \
   --plugin-path xverif=/path/to/xverif
 ```
 
 ## DV Lead 落地与治理清单（团队使用指南）
 
-本节明确 **DV Lead**（或 Methodology Owner）在芯片验证团队推行与运维 `dv-methodology-kit` + `xverif` 插件时的具体职责与操作步骤。
+本节明确 **DV Lead**（或 Methodology Owner）在芯片验证团队推行与运维 `dv-kit` + `xverif` 插件时的具体职责与操作步骤。
 
 ### 1. 团队共享环境一次性搭建（RHEL / NFS 内网推荐）
 
@@ -145,14 +145,14 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
    # 若未复用外部共享 xverif 引擎，首次需执行 init 初始化 venv
    # python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py init
 
-   python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/dv_kit_plugin.py doctor
+   python3 <SHARED_ROOT>/plugins-stable/dv-kit/scripts/dv_kit_plugin.py doctor
    python3 <SHARED_ROOT>/plugins-stable/xverif/scripts/xverif_plugin.py doctor
    ```
    验收标准：`dv_kit_plugin.py doctor` 输出 `"ok": true`；`xverif_plugin.py doctor` 输出 `"mcp_import": "ok"`、`"missing_native": []`，且 `python` 与 `home` 均为全团队有读/执行权限的共享路径。
 4. **预生成共享客户端配置并做跨账号验收**：
    ```bash
    python3 <SHARED_ROOT>/dv-plugins/scripts/lightelligence_marketplace.py opencode --all \
-     --plugin-path dv-methodology-kit=<SHARED_ROOT>/plugins-stable/dv-methodology-kit \
+     --plugin-path dv-kit=<SHARED_ROOT>/plugins-stable/dv-kit \
      --plugin-path xverif=<SHARED_ROOT>/plugins-stable/xverif \
      > <SHARED_ROOT>/plugins-stable/opencode.json
 
@@ -163,7 +163,7 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 
 ### 2. 新芯片项目接入（每个项目执行一次）
 
-1. **在芯片项目根目录创建 `.dv-kit/profile.json`**：从 `dv-methodology-kit/templates/project_profile.example.json` 拷贝并填入本项目的 `env_script`、LSF 队列/资源配额、Bazel target 模板、Jira `project_key`/`components` 以及 `wave_inspector` 路径。严禁将项目路径或机密信息提交回公共插件仓。
+1. **在芯片项目根目录创建 `.dv-kit/profile.json`**：从 `dv-kit/templates/project_profile.example.json` 拷贝并填入本项目的 `env_script`、LSF 队列/资源配额、Bazel target 模板、Jira `project_key`/`components` 以及 `wave_inspector` 路径。严禁将项目路径或机密信息提交回公共插件仓。
 2. **在项目环境脚本（如 `env/digital_env.sh`）统一导出运行时变量**：
    ```bash
    export XVERIF_MCP_BACKEND=lsf
@@ -179,7 +179,7 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
    - 提醒团队移除手工配置的同名裸 `xverif` MCP，避免与 `xverif` 插件重复拉起进程；
    - 运行环境检查：
      ```bash
-     python3 <SHARED_ROOT>/plugins-stable/dv-methodology-kit/scripts/check_eda_env.py \
+     python3 <SHARED_ROOT>/plugins-stable/dv-kit/scripts/check_eda_env.py \
        --profile .dv-kit/profile.json --strict
      ```
 
@@ -193,7 +193,7 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 ### 4. 版本升级、Tape-out 冻结与回滚
 
 - **关注每日健康巡检**：`.github/workflows/upstream-health.yml` 每日 04:00 UTC+8 自动拉取两个上游插件并运行 `doctor` 校验。
-- **Tape-out 冻结期锁定版本**：执行 `python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=<TAG>`；上游发新版本后先审阅自动创建的 `sync/plugin-releases` PR，合并后再同步刷新 `<SHARED_ROOT>/plugins-stable` 并重跑 `doctor`。
+- **Tape-out 冻结期锁定版本**：执行 `python3 scripts/lightelligence_marketplace.py pin dv-kit=<TAG>`；上游发新版本后先审阅自动创建的 `sync/plugin-releases` PR，合并后再同步刷新 `<SHARED_ROOT>/plugins-stable` 并重跑 `doctor`。
 - **分钟级回滚**：如新版触发异常，切回上一稳定 tag 重新 `sync`（或切换 `plugins-stable` 软链）即可全员恢复。
 
 ## RHEL / LSF 运行提示
@@ -207,14 +207,14 @@ python3 scripts/lightelligence_marketplace.py opencode --all \
 
 ```bash
 # 锁定到指定 Release tag（自动更新 catalog/plugins.json 并重新生成客户端 marketplace.json）
-python3 scripts/lightelligence_marketplace.py pin dv-methodology-kit=v0.8.0
+python3 scripts/lightelligence_marketplace.py pin dv-kit=v0.8.0
 
 # 默认按锁定 ref 同步（传 --latest 强制拉取最新默认分支，或 --ref NAME=TAG 临时覆盖）
 python3 scripts/lightelligence_marketplace.py sync --all
 python3 scripts/lightelligence_marketplace.py sync --all --latest
 
 # 解除锁定，恢复跟踪默认分支
-python3 scripts/lightelligence_marketplace.py pin --unpin dv-methodology-kit
+python3 scripts/lightelligence_marketplace.py pin --unpin dv-kit
 
 # 本地执行跨仓健康巡检（拉取所有上游插件、运行各插件 doctor 并校验联合 OpenCode / agy 配置）
 python3 scripts/check_upstreams.py --mode latest
